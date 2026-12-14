@@ -1,6 +1,12 @@
 name: LIVY release radar
 on:
   workflow_dispatch:
+    inputs:
+      test_email:
+        description: Send a manual test email instead of running a scan
+        required: false
+        default: false
+        type: boolean
   schedule:
     # GitHub Actions uses UTC; these correspond to 07:00–19:00 EAT (UTC+3).
     - cron: '0 4,7,10,13,16 * * *'
@@ -11,12 +17,12 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 radar.py
+      - uses: actions/checkout@v5
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 radar.py ${{ inputs.test_email && '--test-email' || '' }}
         env:
           LIVY_EMAIL: ${{ secrets.LIVY_EMAIL }}
           LIVY_PASSWORD: ${{ secrets.LIVY_PASSWORD }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
