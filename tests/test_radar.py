@@ -1,6 +1,6 @@
 import datetime as dt
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import radar
 
@@ -139,6 +139,8 @@ class RadarTests(unittest.TestCase):
             {"artist": "North Star", "title": "Afterglow", "date": "2026-12-13",
              "kind": "Single", "url": "https://music.apple.com/album/1", "songs": ["Afterglow"]}
         ], [])
+        self.assertEqual(radar.EMAIL_SENDER, "livingstonmwaki12@gmail.com")
+        self.assertEqual(radar.EMAIL_RECIPIENT, "livingstonemwamsindo@gmail.com")
         self.assertEqual(message["From"], radar.EMAIL_SENDER)
         self.assertEqual(message["To"], radar.EMAIL_RECIPIENT)
         self.assertIn("North Star", message.get_content())
@@ -153,6 +155,77 @@ class RadarTests(unittest.TestCase):
         )
         smtp.return_value.__enter__.return_value.send_message.assert_called_once()
         self.assertIn("No new releases detected", radar.compose_email([], []).get_content())
+
+    def test_email_retries_ssl_connection_failure_then_falls_back_to_starttls(self):
+        starttls_server = MagicMock()
+        starttls_server.__enter__.return_value = starttls_server
+        disconnected = radar.smtplib.SMTPServerDisconnected("connection lost")
+        with patch.object(radar.smtplib, "SMTP_SSL", side_effect=[disconnected, disconnected]) as smtp_ssl, \
+             patch.object(radar.smtplib, "SMTP", return_value=starttls_server) as smtp:
+            radar.send_email(radar.compose_email([], [], test=True), " \n app pass \t")
+
+        self.assertEqual(smtp_ssl.call_count, radar.SMTP_ATTEMPTS)
+        smtp.assert_called_once_with("smtp.gmail.com", 587, timeout=radar.SMTP_TIMEOUT)
+        starttls_server.starttls.assert_called_once()
+        starttls_server.login.assert_called_once_with(radar.EMAIL_SENDER, "apppass")
+        starttls_server.send_message.assert_called_once()
+
+    def test_email_reports_network_failure_after_limited_ssl_and_starttls_attempts(self):
+        disconnected = radar.smtplib.SMTPServerDisconnected("connection lost")
+        with patch.object(radar.smtplib, "SMTP_SSL", side_effect=disconnected) as smtp_ssl, \
+             patch.object(radar.smtplib, "SMTP", side_effect=disconnected) as smtp:
+            with self.assertRaises(radar.EmailDeliveryError) as raised:
+                radar.send_email(radar.compose_email([], [], test=True), "app-password")
+
+        self.assertEqual(smtp_ssl.call_count, radar.SMTP_ATTEMPTS)
+        self.assertEqual(smtp.call_count, radar.SMTP_ATTEMPTS)
+        self.assertIn("network connection failed", str(raised.exception))
+        self.assertNotIn("app-password", str(raised.exception))
+
+    def test_email_authentication_failure_does_not_fall_back_or_expose_password(self):
+        with patch.object(
+            radar.smtplib, "SMTP_SSL",
+            side_effect=radar.smtplib.SMTPAuthenticationError(535, b"authentication rejected"),
+        ), patch.object(radar.smtplib, "SMTP") as smtp:
+            with self.assertRaises(radar.EmailAuthenticationError) as raised:
+                radar.send_email(radar.compose_email([], [], test=True), "app-password")
+
+        smtp.assert_not_called()
+        self.assertIn("authentication failed", str(raised.exception))
+        self.assertNotIn("app-password", str(raised.exception))
+
+    def test_failed_release_notification_does_not_stop_scan_or_clear_pending_status(self):
+        release = {
+            "id": "apple:pending", "artist": "North Star", "title": "Afterglow",
+            "date": "2026-12-13", "url": "https://music.apple.com/album/pending",
+            "source": "Apple Music", "kind": "Single", "platform_id": "pending",
+            "notification_status": "pending",
+        }
+        workspace_row = {"data": {}, "updated_at": "2026-12-14T00:00:00Z"}
+        with patch.dict("os.environ", {"LIVY_EMAIL": "user@example.com", "LIVY_PASSWORD": "workspace-password"}), \
+             patch.object(radar, "login", return_value=("user-1", {})), \
+             patch.object(radar, "rest_get", return_value=[workspace_row]), \
+             patch.object(radar, "catalogue_artists", return_value=[]), \
+             patch.object(radar, "ensure_radar_row", return_value=(
+                 "/rest/v1/wma_radar?user_id=eq.user-1",
+                 {"watchlist": [], "releases": [], "checked_at": None},
+             )), \
+             patch.object(radar, "merge_watchlist", return_value=([], set())), \
+             patch.object(radar, "detect_releases", return_value=([release], [release], [], [])), \
+             patch.object(radar, "rest_write", return_value={"saved": True}) as rest_write, \
+             patch.object(radar, "save_workspace_tasks"), \
+             patch.object(radar, "send_email", side_effect=radar.EmailDeliveryError(
+                 "Gmail network connection failed using SMTP SSL and STARTTLS after 4 attempts."
+             )):
+            result = radar.scan()
+
+        self.assertEqual(result["new_releases"], 1)
+        self.assertIn("network connection failed", result["errors"][-1])
+        self.assertEqual(rest_write.call_count, 1)
+        self.assertEqual(
+            rest_write.call_args.args[1]["releases"][0]["notification_status"],
+            "pending",
+        )
 
 
 if __name__ == "__main__":

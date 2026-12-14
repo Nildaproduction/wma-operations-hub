@@ -19,10 +19,23 @@ from difflib import SequenceMatcher
 
 SUPABASE_URL = "https://gzmngvikyglzczxzyxwx.supabase.co"
 SUPABASE_KEY = "sb_publishable_2_OnrnNK1yjfRlPdcnWzpQ_tBFlZ-Zb"
-EMAIL_SENDER = "livingstonmwaki12@gmail.com"
+DEFAULT_EMAIL_SENDER = "livingstonmwaki12@gmail.com"
+EMAIL_SENDER = (
+    os.environ.get("GMAIL_SENDER", DEFAULT_EMAIL_SENDER).strip() or DEFAULT_EMAIL_SENDER
+)
 EMAIL_RECIPIENT = "livingstonemwamsindo@gmail.com"
 HEADERS = {"apikey": SUPABASE_KEY, "Content-Type": "application/json"}
 MAX_MATCH_CANDIDATES = 5
+SMTP_TIMEOUT = 20
+SMTP_ATTEMPTS = 2
+
+
+class EmailDeliveryError(RuntimeError):
+    """A safe-to-display email delivery failure."""
+
+
+class EmailAuthenticationError(EmailDeliveryError):
+    """Gmail rejected the configured sender credentials."""
 
 
 def api_request(url, body=None, headers=None, method=None):
@@ -614,12 +627,52 @@ def compose_email(new_releases, errors, test=False):
     return message
 
 
-def send_email(message, app_password):
-    if not app_password:
-        raise RuntimeError("GMAIL_APP_PASSWORD is not configured")
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()) as server:
+def _send_via_smtp(message, app_password, use_ssl):
+    context = ssl.create_default_context()
+    if use_ssl:
+        with smtplib.SMTP_SSL(
+            "smtp.gmail.com", 465, timeout=SMTP_TIMEOUT, context=context
+        ) as server:
+            server.login(EMAIL_SENDER, app_password)
+            server.send_message(message)
+        return
+
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=SMTP_TIMEOUT) as server:
+        server.ehlo()
+        server.starttls(context=context)
+        server.ehlo()
         server.login(EMAIL_SENDER, app_password)
         server.send_message(message)
+
+
+def send_email(message, app_password):
+    app_password = "".join((app_password or "").split())
+    if not app_password:
+        raise EmailDeliveryError("GMAIL_APP_PASSWORD is not configured.")
+
+    network_errors = (OSError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)
+    for use_ssl in (True, False):
+        for attempt in range(SMTP_ATTEMPTS):
+            try:
+                _send_via_smtp(message, app_password, use_ssl)
+                return
+            except smtplib.SMTPAuthenticationError as error:
+                raise EmailAuthenticationError(
+                    f"Gmail authentication failed (SMTP {error.smtp_code}); "
+                    "verify GMAIL_SENDER and GMAIL_APP_PASSWORD."
+                ) from None
+            except network_errors:
+                if attempt + 1 == SMTP_ATTEMPTS:
+                    break
+            except smtplib.SMTPException as error:
+                smtp_code = getattr(error, "smtp_code", None)
+                code_detail = f" (SMTP {smtp_code})" if smtp_code is not None else ""
+                raise EmailDeliveryError(f"Gmail SMTP delivery failed{code_detail}.") from None
+
+    raise EmailDeliveryError(
+        f"Gmail network connection failed using SMTP SSL and STARTTLS "
+        f"after {SMTP_ATTEMPTS * 2} attempts."
+    )
 
 
 def save_workspace_tasks(user_id, headers, original, tasks):
@@ -731,27 +784,31 @@ def scan(test_email=False):
     save_workspace_tasks(user_id, headers, workspace_row, tasks)
     should_send = bool(new_releases) or now.hour == 4
     if should_send:
-        send_email(
-            compose_email(new_releases, all_errors),
-            os.environ.get("GMAIL_APP_PASSWORD", ""),
-        )
-        pending_ids = {release["id"] for release in new_releases}
-        if pending_ids:
-            sent_releases = [
-                {**release, "notification_status": "sent"}
-                if release.get("id") in pending_ids
-                else release
-                for release in releases
-            ]
-            notification_guard = (
-                radar_path
-                + "&checked_at=eq."
-                + urllib.parse.quote(now.isoformat(), safe="")
-                + "&releases=eq."
-                + urllib.parse.quote(json.dumps(releases, separators=(",", ":")), safe="")
+        try:
+            send_email(
+                compose_email(new_releases, all_errors),
+                os.environ.get("GMAIL_APP_PASSWORD", ""),
             )
-            if not rest_write(notification_guard, {"releases": sent_releases}, headers):
-                raise RuntimeError("Email was sent, but its delivery status could not be saved")
+        except EmailDeliveryError as error:
+            all_errors.append(str(error))
+        else:
+            pending_ids = {release["id"] for release in new_releases}
+            if pending_ids:
+                sent_releases = [
+                    {**release, "notification_status": "sent"}
+                    if release.get("id") in pending_ids
+                    else release
+                    for release in releases
+                ]
+                notification_guard = (
+                    radar_path
+                    + "&checked_at=eq."
+                    + urllib.parse.quote(now.isoformat(), safe="")
+                    + "&releases=eq."
+                    + urllib.parse.quote(json.dumps(releases, separators=(",", ":")), safe="")
+                )
+                if not rest_write(notification_guard, {"releases": sent_releases}, headers):
+                    raise RuntimeError("Email was sent, but its delivery status could not be saved")
     print(
         f"Artists monitored: {len(watchlist)}; new releases: {len(new_releases)}; "
         f"review tasks: {len(tasks)}; errors: {len(all_errors)}"
