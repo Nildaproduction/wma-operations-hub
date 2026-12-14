@@ -23,6 +23,7 @@ jobs:
         env:
           LIVY_EMAIL: ${{ secrets.LIVY_EMAIL }}
           LIVY_PASSWORD: ${{ secrets.LIVY_PASSWORD }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
