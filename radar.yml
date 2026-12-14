@@ -1,0 +1,21 @@
+name: LIVY release radar
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4,7,10,13,16 * * *'
+permissions:
+  contents: read
+concurrency: livy-radar
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 radar.py
+        env:
+          LIVY_EMAIL: ${{ secrets.LIVY_EMAIL }}
+          LIVY_PASSWORD: ${{ secrets.LIVY_PASSWORD }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
