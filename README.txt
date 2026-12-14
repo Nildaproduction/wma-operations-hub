@@ -1,0 +1,1 @@
+Upload index.html, manifest.json, sw.js and both PNG icons to GitHub Pages. Sign in using your Supabase user. Select your profile photo after login. Test sync on two devices before entering real data. Initial login requires internet; session is held in memory. Export backups regularly. Conflicting edits require manual reconciliation.
