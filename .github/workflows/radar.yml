@@ -2,6 +2,7 @@ name: LIVY release radar
 on:
   workflow_dispatch:
   schedule:
+    # GitHub Actions uses UTC; these correspond to 07:00–19:00 EAT (UTC+3).
     - cron: '0 4,7,10,13,16 * * *'
 permissions:
   contents: read
