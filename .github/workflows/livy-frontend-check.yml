@@ -7,6 +7,7 @@ on:
       - 'livy-glass.css'
       - 'app-update.js'
       - 'livy-operations.js'
+      - 'livy-playlist-recs.js'
       - 'sw.js'
       - 'version.json'
       - '.github/workflows/livy-frontend-check.yml'
@@ -44,7 +45,7 @@ jobs:
           PY
       - name: Check JavaScript syntax
         run: |
-          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js app-update.js sw.js; do node --check "$file"; done
+          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js livy-playlist-recs.js app-update.js sw.js; do node --check "$file"; done
           node -e "const v=require('./version.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(v.version))process.exit(1)"
       - name: Run existing radar tests
         run: python3 -m unittest discover -s tests -v
@@ -62,3 +63,5 @@ jobs:
         run: node tests/test_radar_identity_ui.js
       - name: Test expandable Apple artist discography
         run: node tests/test_artist_discography.js
+      - name: Test Kenya/Tanzania data-ranked playlist recommendations
+        run: node tests/test_playlist_recommendations.js
