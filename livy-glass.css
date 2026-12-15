@@ -201,3 +201,58 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
 .livy-ai-checkbox input{width:18px!important;height:18px;accent-color:#ec648d}
 .livy-ai-status{padding:12px 14px;border:1px solid #4a3a46;background:#221c25;border-radius:12px;overflow-wrap:anywhere}
 @media(max-width:700px){.livy-ai-head{align-items:flex-start;flex-wrap:wrap}.livy-ai-reply{padding:12px}}
+
+/* LIVY AI Meeting Room — user-controlled camera, shared screen and conversation */
+.livy-ai-meeting{width:min(1160px,calc(100vw - 28px));height:min(780px,calc(100dvh - 28px));max-width:none;max-height:none;padding:0;border:1px solid #3c2e44;border-radius:25px;background:#11121b;color:#f9f5fb;box-shadow:0 35px 100px #000d;overflow:hidden}
+.livy-ai-meeting::backdrop{background:#000d;backdrop-filter:blur(7px)}
+.livy-meeting-header{padding:18px 22px;display:flex;align-items:center;gap:16px;justify-content:space-between;border-bottom:1px solid #38313f;background:#191620}
+.livy-meeting-header h2{color:#fff;margin:4px 0;font-size:clamp(20px,3vw,27px)}
+.livy-meeting-header small{font-size:10px;font-weight:750;letter-spacing:.12em;color:#f196b4}
+.livy-meeting-header p{margin:0;color:#bbb3c2;font-size:12px}
+.livy-meeting-hangup{background:#b42f4d;color:#fff;border:1px solid #e04c6c;border-radius:18px;white-space:nowrap}
+.livy-meeting-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);height:calc(100% - 100px);min-height:0}
+.livy-meeting-main{min-height:0;min-width:0;display:flex;flex-direction:column;padding:14px;gap:14px}
+.livy-meeting-stage{flex:1 1 auto;min-height:160px;position:relative;overflow:hidden;border-radius:20px;border:1px solid #453344;background:radial-gradient(ellipse at 25% 25%,#352039,#111520 70%)}
+.livy-meeting-stage>video#livyMeetingScreen{width:100%;height:100%;object-fit:contain;display:block;background:#080b10}
+.livy-meeting-stage>video.livy-meeting-pip{position:absolute;right:15px;bottom:15px;max-width:33%;width:155px;height:115px;object-fit:cover;border:2px solid #f2a0bf;border-radius:15px;background:#1d1d28;transform:scaleX(-1);box-shadow:0 8px 28px #0008}
+.livy-meeting-stage>video.livy-meeting-self{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d1017;transform:scaleX(-1)}
+.livy-meeting-placeholder{height:100%;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#e2d8e7;text-align:center}
+.livy-meeting-placeholder>span{font-size:45px;color:#e28eb1}
+.livy-meeting-placeholder>small{color:#b7afbe}
+.livy-meeting-badge{position:absolute;top:14px;left:14px;background:#100d15bd;padding:7px 12px;border:1px solid #71495d;border-radius:999px;font-size:12px;backdrop-filter:blur(7px)}
+.livy-meeting-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.livy-meeting-controls button{flex:1 1 120px;border-radius:15px;padding:11px 8px;min-width:0}
+.livy-meeting-privacy{margin:0 4px;color:#b7aabb;font-size:12px;line-height:1.55}
+.livy-meeting-chat{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;padding:14px;border-left:1px solid #423446;background:#19151f}
+.livy-meeting-chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.livy-meeting-chat-head button{font-size:12px;padding:7px 9px}
+.livy-meeting-messages{min-height:70px;flex:1 1 auto;overflow-y:auto;padding:7px 4px;overscroll-behavior:contain}
+.livy-meeting-message{padding:12px 13px;border:1px solid #504056;background:#292031;border-radius:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.livy-meeting-message.mine{background:#3a2039;border-color:#74455f}
+.livy-meeting-message small{color:#f0a8c8;font-size:10px;font-weight:750}
+.livy-meeting-message p{white-space:pre-wrap;line-height:1.55;margin:4px 0;color:#f7edf6;font-size:14px}
+#livyMeetingForm{display:grid;gap:8px}
+#livyMeetingForm textarea{min-height:56px;max-height:120px;resize:vertical}
+#livyMeetingForm label{font-size:12px;color:#d4c8d8}
+#livyMeetingForm select{font-size:13px;padding:8px}
+#livyMeetingForm button{border-radius:14px;padding:12px}
+.livy-meeting-error{font-size:12px;color:#ff98a5;overflow-wrap:anywhere;margin:2px 0}
+.livy-meeting-status{font-size:12px;color:#c1b2c3;overflow-wrap:anywhere;margin:2px 0}
+@media(max-width:730px){
+ .livy-ai-meeting{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+ .livy-meeting-header{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 12px}
+ .livy-meeting-header p{display:none}
+ .livy-meeting-header h2{font-size:19px}
+ .livy-meeting-hangup{font-size:12px;padding:9px}
+ .livy-meeting-grid{display:flex;flex-direction:column;height:calc(100% - 85px);overflow:hidden}
+ .livy-meeting-main{flex:0 0 auto;padding:9px;gap:8px}
+ .livy-meeting-stage{height:25dvh;max-height:270px;min-height:120px;flex:none}
+ .livy-meeting-stage>video.livy-meeting-pip{width:95px;height:72px;right:8px;bottom:8px}
+ .livy-meeting-controls{gap:5px}
+ .livy-meeting-controls button{font-size:11px;padding:8px 4px;flex:1 1 40%}
+ .livy-meeting-privacy{font-size:10px;line-height:1.35}
+ .livy-meeting-chat{flex:1 1 auto;min-height:0;border-left:0;border-top:1px solid #403446;padding:9px}
+ .livy-meeting-messages{flex:1 1 auto}
+ #livyMeetingForm{gap:5px}
+ #livyMeetingForm textarea{min-height:45px;max-height:75px}
+}
