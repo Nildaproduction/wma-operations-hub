@@ -6,8 +6,8 @@ const operations=fs.readFileSync('livy-operations.js','utf8');
 const index=fs.readFileSync('index.html','utf8');
 const worker=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
-assert.equal(version.version,'5.3.1');
-assert.match(worker,/wma-cloud-v16/);
+assert.equal(version.version,'5.5.0');
+assert.match(worker,/wma-cloud-v17/);
 assert.match(operations,/function renderUpdates\(/);
 assert.match(operations,/\['updates','Updates'\]/);
 assert.match(operations,/dest==='updates'/);
@@ -52,16 +52,16 @@ function makeRuntime(initial) {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
- const same=makeRuntime('5.3.1');
+ const same=makeRuntime('5.5.0');
  await flush();
  assert.equal(same.elements.livyUpdateBanner.hidden,true,'no banner on startup when current');
- assert.equal(same.elements.livyCurrentVersion.textContent,'LIVY 5.3.1');
+ assert.equal(same.elements.livyCurrentVersion.textContent,'LIVY 5.5.0');
  const current=await same.ctx.window.LivyUpdates.check();
  assert.equal(current.status,'up-to-date');
  assert.match(current.message,/up to date/);
  assert.equal(same.elements.livyUpdateBanner.hidden,true,'manual check never opens up-to-date banner');
 
- const updateAvailable=makeRuntime('5.4.0');
+ const updateAvailable=makeRuntime('5.6.0');
  await flush();
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,false,'new published update opens banner');
  assert.equal(updateAvailable.elements.livyUpdateButton.textContent,'Install update');
@@ -75,9 +75,9 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(manualResult.status,'available');
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,false,'manual check can reopen dismissed update');
 
- const recovery=makeRuntime('5.4.0');
+ const recovery=makeRuntime('5.6.0');
  await flush();
- recovery.setLatest('5.3.1');
+ recovery.setLatest('5.5.0');
  const repaired=await recovery.ctx.window.LivyUpdates.check();
  assert.equal(repaired.status,'up-to-date');
  assert.equal(recovery.elements.livyUpdateBanner.hidden,true,'hides old notification when no update exists');
@@ -90,14 +90,14 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.match(failure.message,/HTTP 404/);
  assert.equal(errors.elements.livyUpdateBanner.hidden,true);
 
- const offline=makeRuntime('5.4.0');
+ const offline=makeRuntime('5.6.0');
  await flush();
  offline.ctx.navigator.onLine=false;
  const offlineResult=await offline.ctx.window.LivyUpdates.check();
  assert.equal(offlineResult.status,'offline');
  assert.equal(offline.elements.livyUpdateBanner.hidden,true);
 
- const unsynced=makeRuntime('5.4.0');
+ const unsynced=makeRuntime('5.6.0');
  await flush();
  unsynced.ctx.dirty=true;
  unsynced.ctx.busy=false;
