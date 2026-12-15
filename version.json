@@ -1,5 +1,5 @@
 {
-  "version": "5.6.0",
-  "release": "LIVY 5.6 — Head of Operations: Gemini Vision, Voice & AI Meetings",
-  "notes": "Gemini chat, screen and camera preview, manual image-frame analysis, speech questions and AI meeting notes; drafts require review. Requires backend meeting-mode deployment. Not a multi-party video call or continuous Gemini Live stream."
+  "version": "5.7.0",
+  "release": "LIVY 5.7 — AI Meetings: Camera, Screen Sharing & Voice",
+  "notes": "Private user-controlled camera/screen previews, individual image-frame questions to Gemini, voice questions, spoken replies, and downloadable session notes. Gemini Live continuous video and multi-person meetings are not included."
 }
