@@ -103,9 +103,11 @@ function renderRoadmap(){
   ['Campus ambassador records','Available'],
   ['Mobile app navigation','Available on small screens'],
   ['Background device push notifications','Not yet implemented'],
-  ['Full generative AI assistant','Not connected'],
-  ['Team-specific secure permissions','Not yet implemented'],
-  ['Cross-platform verified stream counts','Requires authorised source data']
+  ['Gemini AI Vision and Voice','Installed; live connection depends on Supabase AI function and Gemini key'],
+  ['Secure team accounts and delegation','Not yet implemented; personal owner inbox works'],
+  ['Apple Music charts and metadata song discovery','Country charts depend on available official feed; no combined streams'],
+  ['Executive Operations Inbox and reporting','Available through Executive navigation'],
+  ['Camera, screen share and one-to-one AI meeting','Available in LIVY Head of Operations; not multi-party video calling']
  ];
  return '<section class="panel"><h3>Feature delivery status</h3><p class="muted">Software version and feature completion are different. These statuses describe what is present in the application code.</p>'+features.map(([name,status])=>'<div class="livy-item"><strong>'+html(name)+'</strong><small>'+html(status)+'</small></div>').join('')+'</section>';
 }
