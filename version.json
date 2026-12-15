@@ -1,5 +1,5 @@
 {
-  "version": "5.2.0",
-  "release": "LIVY 5.2 — Artist IDs and Name-Matched Release Radar",
-  "notes": "Display Spotify and Apple Music artist IDs, search original and alternative spellings with catalogue evidence, preserve confirmed IDs, and support manually confirmed official profile URLs."
+  "version": "5.3.0",
+  "release": "LIVY 5.3 — Expandable Artist Discographies & Glass UI",
+  "notes": "Tap an artist in Radar to view Apple Music release history and expand track lists. App-wide glassmorphism, touch-friendly panels and mobile navigation."
 }
