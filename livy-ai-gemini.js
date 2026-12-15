@@ -36,6 +36,7 @@ function markup() {
  '<div class="metric"><small>AI Provider</small><strong style="font-size:19px">Gemini</strong><small>Configured via Supabase</small></div>'+
  '<div class="metric"><small>Vision</small><strong style="font-size:19px">Capture</strong><small>Review before sending</small></div>'+
  '<div class="metric"><small>Voice</small><strong style="font-size:19px">'+(supportedSpeech()?'Ready':'Limited')+'</strong><small>Browser speech services</small></div></div>'+
+ '<section class="panel"><div class="tools"><button type="button" id="livyAiMeetingOpen" class="primary">📹 Start AI Meeting</button></div><p class="muted">Private AI meeting: preview camera and shared screen, ask LIVY questions by voice, and choose when to send a single visual frame. No live video recording or multi-person conferencing.</p></section>'+ 
  '<section class="panel"><h3>Ask your Head of Operations</h3>'+
  '<p class="muted">Free-tier mode: do not send confidential WMA contracts, royalty records, financial details or private contacts. Only send public metadata and approved summaries.</p>'+
  '<form id="livyAiChat" class="livy-form">'+
@@ -250,6 +251,7 @@ function saveReview(){
  }catch(err){state.error='Cannot save draft: '+err.message;redraw();}
 }
 function bind(){
+ const startMeeting=$('livyAiMeetingOpen');if(startMeeting)startMeeting.onclick=()=>{if(window.LivyMeetingRoom)window.LivyMeetingRoom.open();else alert('AI Meeting Room is unavailable.');};
  const form=$('livyAiChat');if(form)form.onsubmit=e=>{e.preventDefault();void askQuestion()};
  const q=$('livyAiQuestion');if(q)q.oninput=()=>{state.question=q.value};
  const lang=$('livyAiLanguage');if(lang)lang.onchange=()=>state.mode=lang.value;
