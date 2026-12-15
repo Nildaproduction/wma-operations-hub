@@ -1,0 +1,5 @@
+{
+  "version": "5.0.0",
+  "release": "LIVY 5.0 Foundation",
+  "notes": "In-app one-tap updates, improved standalone app support and safe data-preserving release flow."
+}
