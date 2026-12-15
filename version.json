@@ -1,5 +1,5 @@
 {
-  "version": "5.0.1",
-  "release": "LIVY 5.0.1 — Update notification test",
-  "notes": "Validation release to confirm that LIVY detects and installs a newer version using the in-app Update available banner."
+  "version": "5.0.2",
+  "release": "LIVY 5.0.2 — Visible Update Centre",
+  "notes": "An update centre now appears whenever LIVY opens, showing an Install update button when a newer release exists or an up-to-date confirmation otherwise."
 }
