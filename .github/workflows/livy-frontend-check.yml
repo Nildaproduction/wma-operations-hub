@@ -54,6 +54,8 @@ jobs:
         run: node tests/test_app_update.js
       - name: Verify operations workspace integration
         run: node tests/test_operations_integration.js
+      - name: Verify deployed asset cache generation
+        run: node tests/test_http_404_diagnostics.js
       - name: Test Radar synchronisation short URLs
         run: node tests/test_radar_sync.js
       - name: Test Spotify and Apple artist ID matching UI
