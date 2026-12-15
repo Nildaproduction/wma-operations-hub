@@ -39,6 +39,8 @@ const dialog={
  showModal(){this.open=true;},
  close(){this.open=false;this.listeners.close?.()},
  querySelector(selector){
+   if(selector==='#livyMeetingScreen')return videos.livyMeetingScreen;
+   if(selector==='#livyMeetingCamera')return videos.livyMeetingCamera;
    if(selector==='#livyMeetingQuestion')return {value:'Can you identify the visible track title?'};
    if(selector==='#livyMeetingSource')return {value:activeSource};
    if(selector==='#livyMeetingLanguage')return {value:'en-GB'};
