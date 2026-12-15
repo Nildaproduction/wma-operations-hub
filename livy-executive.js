@@ -339,7 +339,7 @@ function renderExecutive(){
  v.querySelectorAll('[data-ex-tab]').forEach(b=>b.onclick=()=>{
   section=b.dataset.exTab;filter='All';edit=null;renderExecutive()
  });
- const meet=$('exMeet');if(meet)meet.onclick=()=>window.LivyMeetingRoom?.open()||alert('Meeting Room unavailable.');
+ const meet=$('exMeet');if(meet)meet.onclick=()=>{if(window.LivyMeetingRoom)window.LivyMeetingRoom.open();else alert('Meeting Room unavailable.');};
  if(datasets[section])bindBoard(section);
  if(section==='intelligence'){
   const country=$('exCountry');if(country)country.onchange=e=>{chartCountry=e.target.value;charts=[];chartChecked='';chartStatus='Not checked';chartError='';renderExecutive()};
