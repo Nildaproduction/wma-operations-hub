@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 import smtplib
 import ssl
 import urllib.error
@@ -57,7 +58,30 @@ def api_request(url, body=None, headers=None, method=None):
 
 
 def normalize(value):
-    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+    """Case/accent/punctuation-insensitive spelling comparison."""
+    normalized = unicodedata.normalize("NFKD", str(value or "").casefold())
+    without_accents = "".join(character for character in normalized if not unicodedata.combining(character))
+    return re.sub(r"[^a-z0-9]+", " ", without_accents).strip()
+
+
+def artist_spellings(artist):
+    """Original catalogue spelling plus explicitly entered alternatives."""
+    raw = [artist.get("name", "")]
+    for field in ("search_spellings", "aliases", "spellings"):
+        value = artist.get(field, "")
+        if isinstance(value, str):
+            raw.extend(re.split(r"[,;\\n|]", value))
+        elif isinstance(value, (list, tuple)):
+            raw.extend(value)
+    values = []
+    seen = set()
+    for spelling in raw:
+        name = str(spelling or "").strip()
+        key = normalize(name)
+        if key and key not in seen:
+            seen.add(key)
+            values.append(name)
+    return values[:5]
 
 
 def catalogue_artists(data):
@@ -71,6 +95,7 @@ def catalogue_artists(data):
         artists[artist_id] = {
             "catalogue_id": artist_id,
             "name": name,
+            "search_spellings": artist.get("search_spellings", artist.get("aliases", "")),
             "genre": artist.get("genre", ""),
             "albums": set(),
             "songs": set(),
@@ -106,12 +131,12 @@ def catalogue_artists(data):
 
 def match_score(artist, candidate_name, albums=(), songs=()):
     """Score identity by name and corroborating local catalogue metadata."""
-    expected = normalize(artist["name"])
+    expected_names = [normalize(value) for value in artist_spellings(artist)]
     actual = normalize(candidate_name)
-    if not expected or not actual:
+    if not expected_names or not actual:
         return 0.0
-    name_score = SequenceMatcher(None, expected, actual).ratio()
-    if expected == actual:
+    name_score = max(SequenceMatcher(None, expected, actual).ratio() for expected in expected_names)
+    if actual in expected_names:
         name_score = 0.78
 
     evidence = {normalize(value) for value in [*albums, *songs] if normalize(value)}
@@ -141,18 +166,31 @@ def ranked_matches(artist, candidates):
             candidate.get("albums", []),
             candidate.get("songs", []),
         )
-        ranked.append({**candidate, "score": round(score, 3)})
+        candidate_name = normalize(candidate.get("name", ""))
+        exact_spelling = candidate_name in {normalize(value) for value in artist_spellings(artist)}
+        candidate_titles = {normalize(value) for value in candidate.get("albums", []) + candidate.get("songs", []) if normalize(value)}
+        own_titles = {normalize(value) for value in artist["albums"] + artist["songs"] if normalize(value)}
+        ranked.append({
+            **candidate,
+            "score": round(score, 3),
+            "exact_spelling": exact_spelling,
+            "catalogue_evidence": bool(candidate_titles & own_titles),
+        })
     return sorted(ranked, key=lambda item: (-item["score"], normalize(item.get("name", ""))))[
         :MAX_MATCH_CANDIDATES
     ]
 
 
 def confident_match(matches):
-    if not matches or matches[0]["score"] < 0.9:
+    """Never automatically assign an ID from spelling similarity alone."""
+    if not matches:
         return None
-    if len(matches) > 1 and matches[0]["score"] - matches[1]["score"] < 0.08:
+    top = matches[0]
+    if top["score"] < 0.9 or not top.get("exact_spelling") or not top.get("catalogue_evidence"):
         return None
-    return matches[0]
+    if len(matches) > 1 and top["score"] - matches[1]["score"] < 0.08:
+        return None
+    return top
 
 
 def request_json(url, headers=None):
@@ -160,50 +198,49 @@ def request_json(url, headers=None):
 
 
 def apple_search(artist):
-    query = urllib.parse.urlencode(
-        {"term": artist["name"], "entity": "musicArtist", "limit": 25, "country": "KE"}
-    )
-    candidates = []
-    for item in request_json("https://itunes.apple.com/search?" + query).get("results", []):
-        artist_id = str(item.get("artistId") or "")
-        if not artist_id:
-            continue
-        candidates.append(
-            {
-                "id": artist_id,
-                "name": item.get("artistName", ""),
-                "url": item.get("artistViewUrl", ""),
-                "albums": [],
-                "songs": [],
-            }
-        )
-
-    evidence_titles = (artist["albums"] + artist["songs"])[:4]
-    for title in evidence_titles:
-        query = urllib.parse.urlencode(
-            {"term": f'{artist["name"]} {title}', "entity": "song", "limit": 25, "country": "KE"}
-        )
-        for item in request_json("https://itunes.apple.com/search?" + query).get("results", []):
-            artist_id = str(item.get("artistId") or "")
-            if not artist_id:
-                continue
-            candidate = next(
-                (value for value in candidates if value["id"] == artist_id),
-                None,
+    """Try exact provided spellings in Kenya and, when needed, the US storefront."""
+    candidates = {}
+    variants = artist_spellings(artist)[:3]
+    if not variants:
+        return []
+    for country in ("KE", "US"):
+        for spelling in variants:
+            query = urllib.parse.urlencode(
+                {"term": spelling, "entity": "musicArtist", "limit": 25, "country": country}
             )
-            if not candidate:
-                candidate = {
-                    "id": artist_id,
-                    "name": item.get("artistName", ""),
-                    "url": item.get("artistViewUrl", ""),
-                    "albums": [],
-                    "songs": [],
-                }
-                candidates.append(candidate)
-            candidate["albums"].append(item.get("collectionName", ""))
-            candidate["songs"].append(item.get("trackName", ""))
-    return ranked_matches(artist, candidates)
+            for item in (request_json("https://itunes.apple.com/search?" + query) or {}).get("results", []):
+                artist_id = str(item.get("artistId") or "")
+                if artist_id and artist_id not in candidates:
+                    candidates[artist_id] = {
+                        "id": artist_id,
+                        "name": item.get("artistName", ""),
+                        "url": item.get("artistViewUrl", ""),
+                        "albums": [],
+                        "songs": [],
+                    }
 
+        for title in (artist["albums"] + artist["songs"])[:3]:
+            for spelling in variants[:2]:
+                query = urllib.parse.urlencode(
+                    {"term": f"{spelling} {title}", "entity": "song", "limit": 25, "country": country}
+                )
+                for item in (request_json("https://itunes.apple.com/search?" + query) or {}).get("results", []):
+                    artist_id = str(item.get("artistId") or "")
+                    if not artist_id:
+                        continue
+                    candidate = candidates.setdefault(artist_id, {
+                        "id": artist_id,
+                        "name": item.get("artistName", ""),
+                        "url": item.get("artistViewUrl", ""),
+                        "albums": [],
+                        "songs": [],
+                    })
+                    candidate["albums"].append(item.get("collectionName", ""))
+                    candidate["songs"].append(item.get("trackName", ""))
+        ranked = ranked_matches(artist, list(candidates.values()))
+        if confident_match(ranked):
+            return ranked
+    return ranked_matches(artist, list(candidates.values()))
 
 def spotify_request(path, token, params=None):
     url = "https://api.spotify.com/v1/" + path
@@ -213,65 +250,63 @@ def spotify_request(path, token, params=None):
 
 
 def spotify_search(artist, token):
-    data = spotify_request("search", token, {"q": "artist:" + artist["name"], "type": "artist", "limit": 20})
-    candidates = []
-    for item in data.get("artists", {}).get("items", []):
-        candidates.append(
-            {
-                "id": item.get("id", ""),
+    """Search the official Spotify API by the catalogue name and saved spellings."""
+    variants = artist_spellings(artist)[:3]
+    candidates = {}
+    for spelling in variants:
+        data = spotify_request("search", token, {"q": f'artist:"{spelling}"', "type": "artist", "limit": 20})
+        for item in data.get("artists", {}).get("items", []):
+            artist_id = str(item.get("id") or "")
+            if not artist_id:
+                continue
+            candidates.setdefault(artist_id, {
+                "id": artist_id,
                 "name": item.get("name", ""),
                 "url": item.get("external_urls", {}).get("spotify", ""),
                 "albums": [],
                 "songs": [],
-            }
-        )
+            })
 
     for title in artist["albums"][:3]:
-        data = spotify_request(
-            "search",
-            token,
-            {"q": f'album:"{title}" artist:"{artist["name"]}"', "type": "album", "limit": 10},
-        )
-        for album in data.get("albums", {}).get("items", []):
-            for album_artist in album.get("artists", []):
-                candidate = next(
-                    (value for value in candidates if value["id"] == album_artist.get("id")),
-                    None,
-                )
-                if not candidate:
-                    candidate = {
-                        "id": album_artist.get("id", ""),
+        for spelling in variants[:2]:
+            data = spotify_request("search", token, {
+                "q": f'album:"{title}" artist:"{spelling}"',
+                "type": "album", "limit": 10
+            })
+            for album in data.get("albums", {}).get("items", []):
+                for album_artist in album.get("artists", []):
+                    identifier = str(album_artist.get("id") or "")
+                    if not identifier:
+                        continue
+                    candidate = candidates.setdefault(identifier, {
+                        "id": identifier,
                         "name": album_artist.get("name", ""),
                         "url": album_artist.get("external_urls", {}).get("spotify", ""),
                         "albums": [],
                         "songs": [],
-                    }
-                    candidates.append(candidate)
-                candidate["albums"].append(album.get("name", ""))
+                    })
+                    candidate["albums"].append(album.get("name", ""))
+
     for title in artist["songs"][:2]:
-        data = spotify_request(
-            "search",
-            token,
-            {"q": f'track:"{title}" artist:"{artist["name"]}"', "type": "track", "limit": 10},
-        )
-        for track in data.get("tracks", {}).get("items", []):
-            for track_artist in track.get("artists", []):
-                candidate = next(
-                    (value for value in candidates if value["id"] == track_artist.get("id")),
-                    None,
-                )
-                if not candidate:
-                    candidate = {
-                        "id": track_artist.get("id", ""),
+        for spelling in variants[:2]:
+            data = spotify_request("search", token, {
+                "q": f'track:"{title}" artist:"{spelling}"',
+                "type": "track", "limit": 10
+            })
+            for track in data.get("tracks", {}).get("items", []):
+                for track_artist in track.get("artists", []):
+                    identifier = str(track_artist.get("id") or "")
+                    if not identifier:
+                        continue
+                    candidate = candidates.setdefault(identifier, {
+                        "id": identifier,
                         "name": track_artist.get("name", ""),
                         "url": track_artist.get("external_urls", {}).get("spotify", ""),
                         "albums": [],
                         "songs": [],
-                    }
-                    candidates.append(candidate)
-                candidate["songs"].append(track.get("name", ""))
-    return ranked_matches(artist, candidates)
-
+                    })
+                    candidate["songs"].append(track.get("name", ""))
+    return ranked_matches(artist, list(candidates.values()))
 
 def bearer_token(client_id, client_secret):
     credentials = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
@@ -344,6 +379,7 @@ def merge_watchlist(catalogue, previous, now):
             **(old or {}),
             "catalogue_id": artist["catalogue_id"],
             "name": artist["name"],
+            "search_spellings": (old or {}).get("search_spellings") or artist.get("search_spellings", ""),
             "genre": artist.get("genre", ""),
             "albums": artist["albums"],
             "songs": artist["songs"],
@@ -732,9 +768,10 @@ def scan(test_email=False):
 
     for artist in catalogue:
         watch = next(item for item in watchlist if item["catalogue_id"] == artist["catalogue_id"])
+        matching_artist = {**artist, "search_spellings": watch.get("search_spellings", artist.get("search_spellings", ""))}
         if not watch.get("apple"):
             try:
-                matches = apple_search(artist)
+                matches = apple_search(matching_artist)
                 match = confident_match(matches)
                 watch["apple_candidates"] = matches
                 if match:
@@ -745,7 +782,7 @@ def scan(test_email=False):
                 platform_errors.append(f"Apple Music artist search · {artist['name']}: {error}")
         if spotify_token and not watch.get("spotify"):
             try:
-                matches = spotify_search(artist, spotify_token)
+                matches = spotify_search(matching_artist, spotify_token)
                 match = confident_match(matches)
                 watch["spotify_candidates"] = matches
                 if match:
