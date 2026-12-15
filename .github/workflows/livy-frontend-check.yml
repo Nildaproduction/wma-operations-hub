@@ -55,3 +55,5 @@ jobs:
         run: node tests/test_operations_integration.js
       - name: Test Radar synchronisation short URLs
         run: node tests/test_radar_sync.js
+      - name: Test Spotify and Apple artist ID matching UI
+        run: node tests/test_radar_identity_ui.js
