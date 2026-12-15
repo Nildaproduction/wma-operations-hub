@@ -282,3 +282,92 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
  #livyMeetingForm{gap:5px}
  #livyMeetingForm textarea{min-height:45px;max-height:75px}
 }
+
+/* LIVY 6.0 — Executive Operations Command */
+.ex-root{display:grid;gap:16px;min-width:0}
+.ex-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px;background:radial-gradient(ellipse at 85% 0%,rgba(228,64,122,.26),transparent 62%),linear-gradient(125deg,#251a2b,#151720);border:1px solid #5c304b;border-radius:23px}
+.ex-heading small{letter-spacing:.14em;color:#f8a6c5;font-size:10px;font-weight:800}
+.ex-heading h2{margin:5px 0;color:white;font-weight:850;font-size:clamp(24px,4vw,35px);letter-spacing:-.7px}
+.ex-heading p{color:#bdafbd;margin:0;font-size:13px}
+.ex-heading button{background:#8d315c;color:#fff;border-radius:14px;padding:12px 16px;white-space:nowrap;border-color:#ad4e79}
+.ex-nav{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:3px 0 12px;scrollbar-width:thin}
+.ex-nav button{flex:0 0 auto;border-radius:999px;padding:9px 14px;border:1px solid #423446;background:#1b1a22;color:#d4c5d0;font-size:13px;white-space:nowrap}
+.ex-nav button.active{background:#7f3458;border-color:#cb658e;color:#fff}
+.ex-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ex-stat{min-width:0;padding:16px;background:linear-gradient(140deg,#25202c,#1b1a21);border:1px solid #453440;border-radius:17px;display:grid;gap:6px}
+.ex-stat span{font-size:12px;color:#d5bfd0}
+.ex-stat strong{font-size:clamp(23px,4vw,31px);color:#ffabc4;line-height:1.15;font-variant-numeric:tabular-nums}
+.ex-stat small{font-size:11px;color:#a99caa}
+.ex-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
+.ex-surface{padding:17px;background:#19191f;border:1px solid #3d3340;border-radius:20px;min-width:0}
+.ex-surface h3{font-size:18px;margin:0 0 12px;color:#fff}
+.ex-surface h4{font-size:14px;margin:20px 0 10px;color:#fff}
+.ex-surface p,.ex-surface li{font-size:13px;line-height:1.55}
+.ex-card-head,.ex-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.ex-card-head h3,.ex-section-head h3{margin:0}
+.ex-card-head button{padding:8px 12px;border-radius:11px}
+.ex-section-head p{font-size:12px;margin:5px 0 0;color:#aaa}
+.ex-mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ex-mini-stats .ex-stat{padding:12px}
+.ex-mini-stats .ex-stat strong{font-size:24px}
+.ex-list-row{padding:13px 0;border-bottom:1px solid #3a303b;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ex-list-row>div{min-width:0}
+.ex-list-row strong,.ex-list-row>div>strong{color:#f3e7f2;font-size:13px}
+.ex-list-row small{display:block;color:#bcaab7;font-size:11px;overflow-wrap:anywhere}
+.ex-list-row:last-child{border-bottom:0}
+.ex-pill{display:inline-block;padding:5px 10px;border:1px solid #754961;border-radius:999px;font-size:11px;color:#ffc2dc;background:#35202f;white-space:nowrap}
+.ex-target{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid #3b323e}
+.ex-target>div{display:flex;justify-content:space-between;gap:9px;align-items:center}
+.ex-target strong{font-size:13px}
+.ex-target small{font-size:11px;color:#bbb}
+.ex-target progress{width:100%;height:8px;accent-color:#e5679c}
+.ex-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ex-chips span{font-size:12px;color:#f7c1d4;padding:7px 11px;background:#332234;border:1px solid #6a3a56;border-radius:999px}
+.ex-entry{border-bottom:1px solid #3a303b;padding:16px 0;display:flex;justify-content:space-between;align-items:start;gap:15px}
+.ex-entry:first-child{padding-top:2px}
+.ex-entry:last-child{border:0}
+.ex-entry-main{min-width:0;flex:1}
+.ex-entry-main>strong{font-size:14px;color:#fff}
+.ex-entry-main small{display:block;font-size:12px;color:#b9adbc;margin-top:7px}
+.ex-entry-main p{white-space:pre-wrap;overflow-wrap:anywhere;color:#ae9dab;font-size:12px;margin:7px 0 0}
+.ex-entry-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.ex-entry-actions button{font-size:12px;padding:7px 9px;border-radius:10px}
+.ex-owner-note{padding:12px 14px;border:1px solid #554056;background:#292132;border-radius:14px;font-size:12px}
+.ex-filter{margin:15px 0}
+.ex-filter label{max-width:230px}
+.ex-editor{width:min(750px,95vw);max-height:85dvh;overflow-y:auto;border:1px solid #764b6b;padding:22px;border-radius:20px;background:#1b1a23;color:#fff}
+.ex-editor h3{font-size:19px;margin:0 0 20px}
+.ex-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ex-form label{min-width:0}
+.ex-form .ex-wide{grid-column:1/-1}
+.ex-form label textarea{min-height:80px}
+.ex-status{font-size:12px;color:#a9d3a8}
+.ex-error{color:#ff9ea8!important;font-size:13px}
+.ex-chart-list{margin:16px 0;display:grid;gap:6px;padding-left:28px;max-height:560px;overflow-y:auto}
+.ex-chart-list li{border-bottom:1px solid #3d3440;padding:10px 5px}
+.ex-chart-list strong{display:inline-block;min-width:120px}
+.ex-chart-list small{color:#bbb;display:block}
+.ex-chart-list a{font-size:12px}
+.ex-connections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ex-connections>div{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:13px;border:1px solid #463645;border-radius:14px}
+.ex-home-shortcut{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 16px;border:1px solid #6a3651;border-radius:15px;background:linear-gradient(135deg,#3a2236,#221b27);margin-bottom:16px}
+.ex-home-shortcut strong{font-size:15px;color:#fff}
+.ex-home-shortcut span{flex:1 1 180px;font-size:12px;color:#ceb8ca}
+.ex-home-shortcut button{font-size:12px}
+@media(max-width:900px){.ex-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ .ex-root{gap:10px}
+ .ex-heading{padding:16px}
+ .ex-heading button{font-size:12px;padding:10px}
+ .ex-nav{margin:0 -12px;padding:4px 12px 12px}
+ .ex-nav button{font-size:12px;padding:9px 12px}
+ .ex-columns{grid-template-columns:1fr}
+ .ex-surface{padding:13px}
+ .ex-stats{gap:7px}
+ .ex-stat{padding:12px}
+ .ex-stat strong{font-size:23px}
+ .ex-form{grid-template-columns:1fr}
+ .ex-entry{flex-direction:column;gap:8px}
+ .ex-entry-actions{justify-content:start}
+ .ex-connections{grid-template-columns:1fr}
+}
