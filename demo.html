@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160e1b">
+<title>LIVY | WMA United Africa — Interactive Demonstration</title>
+<style>
+:root{color-scheme:dark;--ink:#f9f3fa;--muted:#c0b3c3;--edge:rgba(255,255,255,.15);--glass:rgba(36,28,45,.68);--pink:#ff5779}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+body{background:radial-gradient(ellipse 75% 52% at 93% 0%,rgba(238,54,105,.27),transparent 70%),radial-gradient(ellipse 80% 60% at 0% 90%,rgba(107,62,167,.28),transparent 75%),#0d0a14;background-attachment:fixed}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #ff8ea6;outline-offset:3px}
+a{color:#ff9db2}
+button:active{transform:scale(.98)}
+.shell{max-width:1370px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr)}
+aside{padding:28px 17px;border-right:1px solid var(--edge);background:rgba(19,15,26,.69);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);position:sticky;top:0;height:100dvh}
+.brand{display:flex;gap:12px;align-items:center;padding:7px 9px 28px}
+.logo{display:grid;place-items:center;width:44px;height:44px;background:linear-gradient(135deg,#ff647f,#ab1946);border-radius:15px;font-weight:800;font-size:25px;box-shadow:0 10px 30px #e72a5b42}
+.brand strong{display:block;font-size:22px;letter-spacing:.18em;line-height:1.15}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em}
+.nav{display:grid;gap:7px}
+.nav button{padding:12px 13px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:14px;color:#c4bbce}
+.nav button.active,.nav button:hover{background:rgba(255,255,255,.1);border-color:var(--edge);color:white}
+.nav button span{display:inline-block;width:29px;color:#ff8ba4}
+aside .foot{position:absolute;bottom:24px;left:22px;right:20px;font-size:12px;color:var(--muted);line-height:1.6}
+.workspace{min-width:0;padding:24px clamp(16px,4vw,48px) 90px}
+.top{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:16px}
+.top strong{letter-spacing:.04em;font-size:12px}
+.pill{font-size:11px;border:1px solid rgba(255,147,166,.42);color:#ffc5d0;border-radius:999px;padding:6px 10px;background:rgba(255,68,110,.09);white-space:nowrap}
+.notice{border:1px solid rgba(255,175,189,.2);border-radius:17px;background:rgba(31,24,39,.65);padding:13px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:inset 0 1px 0 #ffffff19}
+.notice p{margin:0;color:#e8dfe9;font-size:12px}
+.page-title{margin:32px 0 6px;font-size:clamp(27px,5vw,39px);letter-spacing:-.05em;line-height:1.2}
+.subtitle{color:var(--muted);margin:0 0 25px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.glass{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.015) 50%),var(--glass);border-radius:22px;box-shadow:inset 0 1px 0 #ffffff2b,0 20px 42px #0003;backdrop-filter:blur(19px) saturate(150%);-webkit-backdrop-filter:blur(19px) saturate(150%)}
+.stat{padding:22px;min-width:0}
+.stat .num{font-weight:760;font-size:33px;line-height:1.2;color:#ff8197}
+.stat small{color:var(--muted)}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:17px}
+.card{padding:20px;margin-top:15px}
+.card h3{font-size:16px;margin:0 0 15px}
+.card p{color:var(--muted)}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ffffff16}
+.row:last-child{border-bottom:0}
+.row strong{display:block}
+.row small{display:block;color:var(--muted);margin-top:4px}
+.action{padding:10px 15px;border-radius:13px;border:1px solid #ffffff32;background:rgba(255,255,255,.095);font-weight:650}
+.action.primary{background:linear-gradient(120deg,#f85376,#b81b49);border-color:#ff839a;color:white}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spotlight{padding:25px;background:radial-gradient(ellipse at 90% 5%,#f1427440,transparent 62%),rgba(31,23,43,.72)}
+.spotlight h2{font-size:25px;margin:0 0 8px}
+.spotlight p{color:#d6c7da;margin:0 0 18px}
+input,select{background:rgba(18,15,25,.62);border:1px solid #ffffff30;border-radius:12px;width:100%;padding:12px;min-height:44px}
+label{display:grid;gap:6px;color:#d7c9d9;font-size:13px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:11px;align-items:end}
+.form button{min-height:44px}
+.artists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+details.artist{overflow:hidden}
+details.artist>summary,details.album>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;padding:17px}
+details summary::-webkit-details-marker{display:none}
+.avatar,.cover{display:grid;place-items:center;flex:none;border-radius:13px;width:49px;height:49px;background:linear-gradient(140deg,#ff486d,#583676);font-size:19px;font-weight:800}
+.avatar.b{background:linear-gradient(140deg,#8372d6,#3e3d8a)}
+.avatar.c{background:linear-gradient(140deg,#d87e4b,#7d2d56)}
+.artist .label{min-width:0;flex:1}
+.artist .label strong{display:block;overflow-wrap:anywhere}
+.artist .label small{color:var(--muted)}
+.arrow{color:#ffa0b5;font-size:20px}
+details[open]>.summary .arrow{transform:rotate(180deg)}
+.artist-inner{padding:1px 16px 17px;border-top:1px solid #ffffff18}
+.album{border:1px solid #ffffff20;border-radius:15px;margin:10px 0;overflow:hidden;background:#ffffff0b}
+.album>summary{padding:11px}
+.cover{width:44px;height:44px;border-radius:9px}
+.album-content{padding:0 17px 15px;color:var(--muted)}
+.album-content ol{padding-left:21px;margin:7px 0}
+.album-content li{padding:4px 0}
+.tag{font-size:11px;border:1px solid #ffadc542;color:#ffc4d0;border-radius:999px;padding:5px 9px;white-space:nowrap}
+.progress{height:9px;border-radius:50px;background:#ffffff16;overflow:hidden}
+.progress span{display:block;height:100%;border-radius:50px;background:linear-gradient(90deg,#fd6480,#9e78eb)}
+.list{display:grid;gap:10px}
+.item{display:flex;align-items:center;gap:11px;padding:14px;border:1px solid #ffffff1c;border-radius:15px;background:#ffffff08}
+.item>div{flex:1;min-width:0}
+.item small{color:var(--muted);display:block}
+.item input[type=checkbox]{width:20px;height:20px;min-height:20px;accent-color:#ff5779}
+.report{display:grid;gap:10px}
+.meter{display:flex;align-items:center;gap:14px}
+.meter label{width:100px;flex:none;color:var(--muted)}
+.meter .progress{flex:1}
+.meter strong{width:40px;text-align:right}
+footer{margin-top:24px;color:#918698;font-size:11px}
+.mobile-nav{display:none}
+[hidden]{display:none!important}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:720px){.shell{display:block}aside{display:none}.workspace{padding:18px 14px calc(110px + env(safe-area-inset-bottom))}.notice{align-items:flex-start}.top{padding-top:env(safe-area-inset-top)}.artists{grid-template-columns:1fr}.stat{padding:15px}.mobile-nav{display:grid;position:fixed;bottom:0;left:0;right:0;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));z-index:99;border-top:1px solid #ffffff28;background:rgba(26,19,33,.83);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}.mobile-nav button{background:transparent;border:0;color:#c9b9d0;padding:7px 1px;display:grid;gap:2px;justify-items:center;font-size:10px}.mobile-nav button span{font-size:22px}.mobile-nav button.active{color:#ff879f}.page-title{margin-top:24px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+ <div class="brand"><div class="logo">L</div><div><strong>LIVY</strong><small>WMA UNITED AFRICA</small></div></div>
+ <nav class="nav" id="desktopNav" aria-label="Demo sections"></nav>
+ <div class="foot">INTERACTIVE PRESENTATION<br>Sample data only · No account required</div>
+</aside>
+<div class="workspace">
+ <div class="top"><strong>WMA UNITED AFRICA <span style="color:#ff839b">/ LIVY</span></strong><span class="pill">● DEMO MODE</span></div>
+ <div class="notice"><p><strong>Interactive demonstration.</strong> All displayed artists, songs and figures are fictional examples. Changes here never affect WMA's private records.</p><button class="action" id="resetDemo" type="button">Reset</button></div>
+ <div id="content"></div>
+ <footer>© LIVY Operations Hub · Demonstration interface · No private workspace connection</footer>
+</div>
+</div>
+<nav class="mobile-nav" id="mobileNav" aria-label="Mobile demo sections"></nav>
+<script>
+'use strict';
+const base={
+ artists:[
+  {id:'a',name:'Amani Waves',short:'AW',albums:[
+    {id:'r1',title:'Coastal Lights',type:'EP',date:'2026-11-18',songs:['New Day','Ocean Breeze','Runaway','Coastal Lights']},
+    {id:'r2',title:'First Sunrise',type:'Single',date:'2026-08-03',songs:['First Sunrise']}]},
+  {id:'b',name:'Nova Echo',short:'NE',albums:[
+    {id:'r3',title:'Beyond Borders',type:'Album',date:'2026-10-02',songs:['Intro','Rise','Higher','Open Skies','Tomorrow','City Lights','Home']}]},
+  {id:'c',name:'The Blue District',short:'BD',albums:[
+    {id:'r4',title:'Night Drive',type:'Single',date:'2026-07-22',songs:['Night Drive']}]}],
+ tasks:[{text:'Review latest artist submissions',done:false},{text:'Verify catalogue artwork',done:true},{text:'Prepare weekly operations report',done:false}],
+ recruitment:[{name:'Mira Vale',stage:'Contacted'},{name:'Coastline Crew',stage:'In discussion'}]
+};
+let demo=structuredClone(base);
+let section='dashboard';
+const nav=[['dashboard','⌂','Overview'],['artists','♬','Artists'],['radar','◎','Radar'],['releases','▤','Releases'],['tasks','✓','Tasks'],['recruitment','♧','Recruitment'],['reports','▥','Reports']];
+const $=id=>document.getElementById(id);
+const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+const allReleases=()=>demo.artists.flatMap(a=>a.albums.map(r=>({...r,artist:a.name})));
+const pending=()=>demo.tasks.filter(t=>!t.done).length;
+const songs=()=>allReleases().reduce((n,r)=>n+r.songs.length,0);
+function button(label,action,extra){return '<button class="action '+(extra||'')+'" data-action="'+action+'">'+esc(label)+'</button>'}
+function stat(n,label){return '<div class="glass stat"><div class="num">'+n+'</div><small>'+esc(label)+'</small></div>'}
+function shell(title,subtitle,body){$('content').innerHTML='<h1 class="page-title">'+title+'</h1><p class="subtitle">'+subtitle+'</p>'+body}
+function renderNav(){
+ $('desktopNav').innerHTML=nav.map(x=>'<button data-nav="'+x[0]+'" class="'+(section===x[0]?'active':'')+'"><span>'+x[1]+'</span> '+x[2]+'</button>').join('');
+ const items=[nav[0],nav[1],nav[2],nav[4],nav[6]];
+ $('mobileNav').innerHTML=items.map(x=>'<button data-nav="'+x[0]+'" class="'+(section===x[0]?'active':'')+'"><span>'+x[1]+'</span>'+x[2]+'</button>').join('');
+}
+function dashboard(){
+ const rows=demo.artists.map(a=>'<div class="row"><div><strong>'+esc(a.name)+'</strong><small>'+a.albums.length+' releases</small></div><span class="tag">'+a.albums.reduce((n,r)=>n+r.songs.length,0)+' tracks</span></div>').join('');
+ shell('Operations overview','Music operations · interactive sample workspace',
+ '<div class="grid">'+stat(demo.artists.length,'Artist profiles')+stat(songs(),'Catalogue tracks')+stat(allReleases().length,'Registered releases')+stat(pending(),'Pending tasks')+'</div>'+
+ '<div class="two"><div class="glass card spotlight"><h2>One workspace.<br>Every release.</h2><p>Explore artists, catalogue history, release monitoring and operational reporting in this demonstration.</p>'+button('Explore Release Radar','radar','primary')+'</div>'+
+ '<div class="glass card"><h3>Catalogue activity</h3>'+rows+'</div></div>'+
+ '<div class="glass card"><h3>Upcoming priorities</h3>'+demo.tasks.filter(t=>!t.done).map(t=>'<div class="row"><span>'+esc(t.text)+'</span><span class="tag">Pending</span></div>').join('')+'</div>');
+}
+function artistCard(a){
+ const count=a.albums.reduce((n,r)=>n+r.songs.length,0);
+ return '<details class="glass artist"><summary class="summary"><span class="avatar '+(a.id==='b'?'b':a.id==='c'?'c':'')+'">'+esc(a.short)+'</span><span class="label"><strong>'+esc(a.name)+'</strong><small>'+a.albums.length+' releases · '+count+' tracks</small></span><span class="arrow">⌄</span></summary>'+
+ '<div class="artist-inner"><p style="color:#c8b9cc;font-size:12px">Sample release history. Tap a release for its track list.</p>'+a.albums.map(album).join('')+'</div></details>';
+}
+function album(r){
+ return '<details class="album"><summary><span class="cover">♫</span><span class="label" style="flex:1;min-width:0"><strong style="display:block">'+esc(r.title)+'</strong><small style="color:#c5b9cb">'+esc(r.type)+' · '+esc(r.date)+' · '+r.songs.length+' tracks</small></span><span class="arrow">⌄</span></summary><div class="album-content"><ol>'+r.songs.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol></div></details>';
+}
+function artists(){shell('Artist management','Open an artist card to explore its catalogue.','<div class="artists">'+demo.artists.map(artistCard).join('')+'</div>')}
+function radar(){shell('Release Radar','Tap any artist to expand or collapse all previously recorded releases.',
+ '<div class="glass card"><h3>Artist monitoring</h3><p>This public demonstration uses sample release histories. The private LIVY app looks up real releases by confirmed Apple Music artist ID.</p></div>'+
+ '<div class="artists">'+demo.artists.map(artistCard).join('')+'</div>')}
+function releases(){
+ shell('Music catalogue','Register a sample release. These entries exist only while this demo tab is open.',
+ '<div class="glass card"><h3>Add a sample release</h3><form class="form" id="releaseForm"><label>Artist<select name="artist">'+demo.artists.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'</select></label>'+
+ '<label>Release name<input name="title" maxlength="100" required placeholder="Name of release"></label><label>Type<select name="type" id="releaseType"><option>Single</option><option>EP</option><option>Album</option></select></label>'+
+ '<label>Tracks<input name="count" type="number" min="1" max="100" value="1" id="releaseCount" required></label><button class="action primary">Add release</button></form></div>'+
+ '<div class="glass card"><h3>Recorded releases</h3>'+allReleases().slice().reverse().map(r=>'<div class="row"><div><strong>'+esc(r.title)+'</strong><small>'+esc(r.artist)+' · '+esc(r.type)+' · '+r.songs.length+' tracks</small></div><span class="tag">'+esc(r.date)+'</span></div>').join('')+'</div>');
+ $('releaseType').onchange=e=>{$('releaseCount').value=e.target.value==='Single'?'1':e.target.value==='EP'?'4':'10';$('releaseCount').disabled=e.target.value==='Single'};
+ $('releaseForm').onsubmit=e=>{
+  e.preventDefault();const f=new FormData(e.currentTarget),a=demo.artists.find(x=>x.id===f.get('artist'));
+  const n=f.get('type')==='Single'?1:Number(f.get('count'));
+  if(!a||!Number.isInteger(n)||n<1||n>100)return;
+  a.albums.push({id:'r'+Date.now(),title:String(f.get('title')).trim(),type:String(f.get('type')),date:new Date().toISOString().slice(0,10),songs:Array.from({length:n},(_,i)=>n===1?String(f.get('title')).trim():'Track '+(i+1))});
+  releases();
+ };
+}
+function tasks(){
+ shell('Operational tasks','Mark sample tasks complete or add a new one.',
+ '<div class="glass card"><h3>Tasks · '+pending()+' remaining</h3><div class="list">'+demo.tasks.map((t,i)=>'<label class="item"><input type="checkbox" data-task="'+i+'" '+(t.done?'checked':'')+'><div><strong style="'+(t.done?'text-decoration:line-through;color:#b3a9b8':'')+'">'+esc(t.text)+'</strong><small>'+(t.done?'Completed':'Pending')+'</small></div></label>').join('')+'</div></div>'+
+ '<div class="glass card"><h3>Add sample task</h3><form id="taskForm" class="form"><label>Task<input name="text" maxlength="160" required placeholder="Task description"></label><button class="action primary">Add task</button></form></div>');
+ document.querySelectorAll('[data-task]').forEach(x=>x.onchange=e=>{demo.tasks[Number(x.dataset.task)].done=e.target.checked;tasks()});
+ $('taskForm').onsubmit=e=>{e.preventDefault();const t=new FormData(e.currentTarget).get('text').trim();if(t)demo.tasks.push({text:t,done:false});tasks()};
+}
+function recruitment(){
+ shell('Artist recruitment','Track the recruitment pipeline in this sample workspace.',
+ '<div class="glass card"><h3>Recruitment pipeline</h3>'+demo.recruitment.map((r,i)=>'<div class="row"><div><strong>'+esc(r.name)+'</strong><small>'+esc(r.stage)+'</small></div><select style="width:170px" data-stage="'+i+'"><option'+(r.stage==='Discovered'?' selected':'')+'>Discovered</option><option'+(r.stage==='Contacted'?' selected':'')+'>Contacted</option><option'+(r.stage==='In discussion'?' selected':'')+'>In discussion</option><option'+(r.stage==='Onboarded'?' selected':'')+'>Onboarded</option></select></div>').join('')+'</div>'+
+ '<div class="glass card"><form id="recruitForm" class="form"><label>Artist name<input name="name" required maxlength="100"></label><button class="action primary">Add candidate</button></form></div>');
+ document.querySelectorAll('[data-stage]').forEach(x=>x.onchange=e=>{demo.recruitment[Number(x.dataset.stage)].stage=e.target.value;recruitment()});
+ $('recruitForm').onsubmit=e=>{e.preventDefault();const v=new FormData(e.currentTarget).get('name').trim();if(v)demo.recruitment.push({name:v,stage:'Discovered'});recruitment()};
+}
+function reports(){
+ const values=[{name:'Artist profiles',value:demo.artists.length,max:10},{name:'Catalogue releases',value:allReleases().length,max:20},{name:'Registered tracks',value:songs(),max:50},{name:'Completed tasks',value:demo.tasks.filter(t=>t.done).length,max:10}];
+ shell('Executive reporting','Operational figures in this presentation are simulated and do not reflect actual WMA performance.',
+ '<div class="grid">'+stat(demo.artists.length,'Artists')+stat(allReleases().length,'Releases')+stat(songs(),'Tracks')+stat(demo.recruitment.length,'Recruitment contacts')+'</div>'+
+ '<div class="glass card"><h3>Sample performance overview</h3><div class="report">'+values.map(v=>'<div class="meter"><label>'+esc(v.name)+'</label><div class="progress"><span style="width:'+Math.min(100,Math.round(v.value/v.max*100))+'%"></span></div><strong>'+v.value+'</strong></div>').join('')+'</div></div>');
+}
+function navigate(to){
+ section=nav.some(x=>x[0]===to)?to:'dashboard';
+ renderNav();
+ ({dashboard,artists,radar,releases,tasks,recruitment,reports}[section])();
+ window.scrollTo({top:0,behavior:'instant'});
+}
+document.addEventListener('click',e=>{
+ const n=e.target.closest('[data-nav]');if(n)navigate(n.dataset.nav);
+ const a=e.target.closest('[data-action]');if(a)navigate(a.dataset.action);
+});
+$('resetDemo').onclick=()=>{demo=structuredClone(base);navigate('dashboard')};
+navigate('dashboard');
+</script>
+</body>
+</html>
