@@ -108,7 +108,7 @@ function renderOperations(){
  }
  v.querySelectorAll('[data-pipeline-stage]').forEach(input=>input.onchange=()=>{
    const id=input.dataset.pipelineStage;
-   persistChange(d=>{const r=(d.pipeline||[]).find(x=>x.id===id);if(r){r.stage=input.value;r.updatedAt=stamp()}},'Changed recruitment stage',id);
+   persistChange(d=>{const r=(d.pipeline||[]).find(x=>x.id===id);if(r){r.stage=input.value;r.updatedAt=stamp();if(input.value==='onboarded'&&!d.artists.some(a=>norm(a.name)===norm(r.name))){d.artists.push({id:uid(),name:r.name,contact:'',genre:'',dateAdded:today(),status:'profile created',notes:'Added from recruitment pipeline',role:'main'});reconcileAutoTasks(d)}}},'Changed recruitment stage',id);
  });
  for(const collection of ['pipeline','rights','playlists','ambassadors']){
    v.querySelectorAll('[data-'+(collection==='pipeline'||collection==='rights'?collection:collection.slice(0,-1))+'-delete]').forEach(button=>{
