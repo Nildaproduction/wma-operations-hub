@@ -1,5 +1,5 @@
 {
-  "version": "5.6.0",
-  "release": "LIVY 5.6 — Head of Operations: Gemini Vision & Voice",
-  "notes": "Gemini chat, screenshot metadata drafts, review-before-save catalogue import and browser voice. Requires separately deployed secure Supabase Edge Function and private Gemini key."
+  "version": "6.0.0",
+  "release": "LIVY 6.0 — Unified Head of Operations",
+  "notes": "Consolidated executive command centre, unified owner inbox, recruitment, campaign/partnership/finance/incident/contract records, smart playlist scans and recommendations, AI Vision/Voice & Meeting Room, Apple country chart access and honest connection status. Some integrations require external access."
 }
