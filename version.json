@@ -1,5 +1,5 @@
 {
-  "version": "5.0.2",
-  "release": "LIVY 5.0.2 — Visible Update Centre",
-  "notes": "An update centre now appears whenever LIVY opens, showing an Install update button when a newer release exists or an up-to-date confirmation otherwise."
+  "version": "5.1.0",
+  "release": "LIVY 5.1 — Operations Command Centre",
+  "notes": "Recruitment pipeline, release calendar, permission register, playlist planning, ambassador tracking, mobile navigation, artist-radar synchronisation."
 }

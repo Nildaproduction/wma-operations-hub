@@ -1,7 +1,7 @@
 /* LIVY application updates — intentionally independent of the private catalogue. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '5.0.2';
+  const CURRENT_VERSION = '5.1.0';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -65,7 +65,7 @@
         button.textContent = 'Install update';
       } else {
         targetVersion = '';
-        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date.');
+        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date with published software. See Operations → Feature status for planned features.');
         button.textContent = 'Check now';
       }
     } catch (error) {
