@@ -136,7 +136,7 @@ details[open]>.livy-radar-summary .livy-radar-chevron{transform:rotate(180deg)}
 .livy-release-tracks{padding:10px 14px 14px;border-top:1px solid rgba(255,255,255,.13)}
 .livy-release-tracks ol{padding-left:23px;margin:6px 0 12px}
 .livy-release-tracks li{padding:4px 0;overflow-wrap:anywhere}
-.livy-release-link{font-size:13px}
+.livy-release-link{font-size:13px;padding:0 14px 12px}.livy-release-link a{display:inline-flex;min-height:36px;align-items:center;font-weight:600}
 .livy-discography-note{color:#bdb4c1;font-size:12px;line-height:1.5}
 @media(max-width:700px){
   #workspace>main{scrollbar-width:none}
