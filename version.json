@@ -1,5 +1,5 @@
 {
-  "version": "5.3.0",
-  "release": "LIVY 5.3 — Artist Discographies & Glass UI",
-  "notes": "Collapsible artist discographies from Apple Music, track-list previews, stored Radar history and a glassmorphism theme for desktop and phone."
+  "version": "5.3.1",
+  "release": "LIVY 5.3.1 — Quiet Update Notifications",
+  "notes": "Only show update notifications when a newer version is available. Manually check from More > Updates or Operations > Updates."
 }
