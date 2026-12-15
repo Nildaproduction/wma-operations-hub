@@ -2,7 +2,7 @@
 // Deploy as a Supabase Edge Function. Nothing here changes catalogue records.
 // All requests require an authenticated Supabase user and explicit user action.
 const HOSTS = new Set(["https://nildaproduction.github.io", "http://localhost:3000", "http://localhost:5500", "http://127.0.0.1:5500"]);
-const MODEL = "gemini-2.5-flash"; // Fixed supported model; never auto-upgrade to a billable fallback.
+const MODEL = "gemini-3.5-flash-lite"; // Fixed supported model; never auto-upgrade to a billable fallback.
 const MAX_QUESTION = 1800;
 const MAX_IMAGE_BYTES = 1600000;
 const MAX_CONTEXT = 4000;
@@ -183,15 +183,15 @@ Deno.serve(async (req) => {
         { inline_data: { mime_type: mime, data: image } },
       ] }];
       generationConfig = mode === "vision" ?
-        { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 3500 } :
-        { temperature: 0.25, maxOutputTokens: 1050 };
+        { responseMimeType: "application/json", maxOutputTokens: 3500 } :
+        { maxOutputTokens: 1050 };
     } else {
       const question = str(payload?.question, MAX_QUESTION);
       if (!question) return response(origin, { error: "Enter your question." }, 400);
       // Only explicit, small, user-approved aggregates—not the raw catalogue/contacts.
       const context = str(payload?.publicSummary, MAX_CONTEXT);
       contents = [{ role: "user", parts: [{ text: question + (context ? "\n\nUser-approved limited summary:\n" + context : "") }] }];
-      generationConfig = { temperature: 0.3, maxOutputTokens: 900 };
+      generationConfig = { maxOutputTokens: 900 };
     }
     const upstream = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent",
@@ -204,6 +204,20 @@ Deno.serve(async (req) => {
       },
     );
     if (!upstream.ok) {
+      if (upstream.status === 404) {
+        let detail = "Model access could not be verified.";
+        try {
+          const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL,
+            { headers: { "x-goog-api-key": geminiKey }, signal: AbortSignal.timeout(5000) });
+          if (check.ok) {
+            const info = await check.json();
+            detail = info.supportedGenerationMethods?.includes("generateContent")
+              ? "The model is visible and lists generateContent, but the generation endpoint returned 404."
+              : "The model does not list generateContent for this key.";
+          } else detail = "Model lookup returned HTTP " + check.status + ". Check model access in Google AI Studio.";
+        } catch {}
+        return response(origin, { error: "Gemini HTTP 404 for " + MODEL + ". " + detail }, 502);
+      }
       const message = upstream.status === 429
         ? "Gemini free allowance or rate limit reached. Try again after the quota resets."
         : upstream.status === 400
@@ -212,7 +226,7 @@ Deno.serve(async (req) => {
       return response(origin, { error: message }, upstream.status === 429 ? 429 : 502);
     }
     const output = await upstream.json();
-    const text = (output.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
+    const text = (output.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("").trim();
     if (!text) return response(origin, { error: "Gemini returned no usable content." }, 502);
     if (mode === "vision") {
       try { return response(origin, { mode, draft: parseExtracted(text), model: MODEL }); }
