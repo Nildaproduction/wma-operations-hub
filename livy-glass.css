@@ -149,3 +149,22 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
   background:rgba(27,22,35,.95)!important;
  }
 }
+
+/* 5.4: verified playlist artist and track rankings in frosted panels. */
+.livy-rec-list{display:grid;gap:9px;margin:13px 0 23px}
+.livy-rec-item{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:15px;background:rgba(255,255,255,.05)}
+.livy-rec-rank{display:grid;place-items:center;flex:0 0 29px;height:29px;border-radius:50%;color:#ffb2c0;border:1px solid rgba(255,121,151,.3);background:rgba(245,78,108,.13);font-weight:700}
+.livy-rec-details{flex:1;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.livy-rec-details strong{font-size:14px}
+.livy-rec-details small{color:#c9bdc9;font-size:12px}
+.livy-rec-item img{object-fit:cover;width:50px;height:50px;flex:0 0 50px;border-radius:10px}
+.livy-rec-item button{flex:0 0 auto}
+#playlistRecommendations .tools{align-items:end}
+#playlistRecommendations .tools label{min-width:min(220px,100%)}
+#playlistRecommendations h3{margin-top:20px}
+@media(max-width:600px){
+ .livy-rec-item{padding:9px;gap:7px;flex-wrap:wrap}
+ .livy-rec-rank{flex-basis:25px;height:25px}
+ .livy-rec-item button{margin-left:auto;min-height:40px}
+ .livy-rec-item img{width:43px;height:43px;flex-basis:43px}
+}
