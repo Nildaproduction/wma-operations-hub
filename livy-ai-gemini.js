@@ -118,12 +118,13 @@ function listen() {
  const Recognition=supportedSpeech();
  if(!Recognition){state.error='Speech recognition is unsupported here. Type your question or try a compatible browser.';redraw();return;}
  stopVoice();
+ state.autoSpeak=true;
  const recognition=new Recognition();
  state.recognition=recognition;state.recording=true;
  recognition.lang=state.mode;recognition.continuous=false;recognition.interimResults=false;
  recognition.onresult=event=>{
    const text=event.results?.[0]?.[0]?.transcript;
-   if(text){state.question=text;state.recording=false;state.recognition=null;void askQuestion();}
+   if(text){state.question=text;const questionInput=$('livyAiQuestion');if(questionInput)questionInput.value=text;state.recording=false;state.recognition=null;void askQuestion();}
  };
  recognition.onerror=event=>{state.recording=false;state.error='Microphone recognition failed: '+String(event.error||'unknown');redraw()};
  recognition.onend=()=>{state.recording=false;redraw()};
@@ -208,6 +209,7 @@ function saveReview(){
  if(draft.title&&draft.type==='unknown'){state.error='Choose single, EP or album before saving the release.';redraw();return;}
  if(draft.tracks.length&&!draft.title){state.error='A release title is required before saving its songs.';redraw();return;}
  if(draft.type==='single'&&draft.tracks.length>1){state.error='A single cannot contain this many listed songs. Review the release type.';redraw();return;}
+ if(draft.title&&draft.type!=='single'&&draft.tracks.length<(draft.type==='EP'?2:1)){state.error='Verify the tracklist before saving this '+draft.type+'; do not invent song counts.';redraw();return;}
  if(!confirm('Save these reviewed artist/release/song records in your private WMA catalogue as drafts? No songs will be marked uploaded or distributed.'))return;
  const d=clone(),normalize=x=>String(x||'').trim().toLocaleLowerCase();
  let artist=d.artists.find(x=>normalize(x.name)===normalize(draft.artist)),addedArtists=0,addedReleases=0,addedSongs=0;
