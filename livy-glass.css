@@ -185,3 +185,29 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
  .livy-media-layout{grid-template-columns:minmax(0,1fr)}
  .livy-media-section{padding:12px}
 }
+
+/* LIVY 5.6 — description-driven playlist scanner */
+.livy-scanner-description{grid-column:1/-1;width:100%}
+.livy-scanner-description textarea{min-height:90px;line-height:1.5}
+.livy-scanner-heading{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.livy-scanner-heading h3{margin:0 0 5px}
+.livy-scanner-brief{padding:13px 14px;border:1px solid rgba(242,111,154,.25);
+ background:rgba(228,69,110,.10);border-radius:14px;line-height:1.55;white-space:pre-wrap}
+.livy-scanner-list{display:grid;gap:10px;margin:13px 0 25px}
+.livy-scanner-song{display:flex;align-items:center;gap:12px;padding:12px;
+ background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:16px}
+.livy-scanner-song img{width:54px;height:54px;object-fit:cover;flex:0 0 54px;border-radius:11px}
+.livy-scanner-rank{width:30px;flex:0 0 30px;color:#ffb8cb;text-align:center;font-weight:700}
+.livy-scanner-copy{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere}
+.livy-scanner-copy strong{color:#fff;font-size:14px}
+.livy-scanner-copy small{color:#cfbece;font-size:12px}
+.livy-scanner-copy a{font-size:12px}
+.livy-scanner-right{display:grid;gap:7px;justify-items:center}
+.livy-scanner-right strong{font-size:14px;white-space:nowrap}
+.livy-scanner-right button{min-height:40px;padding:7px 10px}
+@media(max-width:700px){
+ .livy-scanner-song{gap:8px;padding:10px}
+ .livy-scanner-rank{flex:0 0 22px;width:22px}
+ .livy-scanner-song img{width:43px;height:43px;flex-basis:43px}
+ .livy-scanner-right{align-self:stretch;justify-content:center}
+}
