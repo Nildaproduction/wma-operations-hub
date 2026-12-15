@@ -4,6 +4,7 @@ on:
     paths:
       - 'index.html'
       - 'radar-ui.js'
+      - 'livy-glass.css'
       - 'app-update.js'
       - 'livy-operations.js'
       - 'sw.js'
@@ -57,3 +58,5 @@ jobs:
         run: node tests/test_radar_sync.js
       - name: Test Spotify and Apple artist ID matching UI
         run: node tests/test_radar_identity_ui.js
+      - name: Test artist discographies and glassmorphism
+        run: node tests/test_radar_discography.js

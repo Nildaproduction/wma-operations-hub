@@ -323,6 +323,170 @@ async function resolveAppleMusicArtist(input) {
   }
   throw Error('No matching artist returned for this Apple Music ID. Check the ID or paste an official Apple Music artist link.');
 }
+/* On-demand Apple Music back-catalogue. These requests do not modify Supabase. */
+const expandedRadarArtists = new Set();
+const artistDiscographyCache = new Map();
+const artistDiscographyPending = new Map();
+const discographyTrackCache = new Map();
+const discographyTrackPending = new Map();
+function appleArtwork(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    return parsed.protocol === 'https:' && (parsed.hostname === 'mzstatic.com' || parsed.hostname.endsWith('.mzstatic.com'))
+      ? parsed.href : '';
+  } catch { return ''; }
+}
+function discographyReleaseKind(item) {
+  const count = Number(item.trackCount) || 0;
+  if (count === 1) return 'Single';
+  if (count >= 2 && count <= 6) return 'EP';
+  return String(item.collectionType || 'Album');
+}
+async function itunesLookup(params) {
+  const url = 'https://itunes.apple.com/lookup?' + new URLSearchParams(params);
+  const response = await fetch(url, {cache:'no-store'});
+  if (!response.ok) throw Error('Apple Music lookup returned HTTP '+response.status);
+  return (await response.json()).results || [];
+}
+async function fetchArtistDiscography(appleID) {
+  const id = String(appleID || '');
+  if (!/^\d{4,}$/.test(id)) throw Error('Confirm a valid Apple Music artist ID to load their catalogue.');
+  if (artistDiscographyCache.has(id)) return artistDiscographyCache.get(id);
+  if (artistDiscographyPending.has(id)) return artistDiscographyPending.get(id);
+  const pending = (async()=>{
+    const countries=['KE','US'];
+    const results=await Promise.allSettled(countries.map(country=>
+      itunesLookup({id,entity:'album',limit:'200',country})
+    ));
+    const good=results.filter(result=>result.status==='fulfilled');
+    if (!good.length) throw Error('Apple Music catalogue could not be retrieved. Check your connection and try reopening this artist.');
+    const byID=new Map();
+    let reachedLimit=false;
+    for (const result of good) {
+      const entries=result.value||[];
+      if (entries.length >= 200) reachedLimit=true;
+      for (const item of entries) {
+        const collectionID=String(item.collectionId || '');
+        if (item.wrapperType!=='collection' || !/^\d+$/.test(collectionID)) continue;
+        // The Apple artist ID establishes identity; never include albums from
+        // merely similar names or other catalogue artists.
+        if (String(item.artistId || '')!==id) continue;
+        if (!byID.has(collectionID)) byID.set(collectionID,{
+          id:collectionID, title:String(item.collectionName || 'Untitled release'),
+          date:String(item.releaseDate || '').slice(0,10),
+          type:discographyReleaseKind(item),
+          tracks:Number(item.trackCount)||0, cover:appleArtwork(item.artworkUrl100),
+          url:String(item.collectionViewUrl || ''),
+        });
+      }
+    }
+    const releases=[...byID.values()].sort((a,b)=>b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+    const value={releases,partial:reachedLimit||good.length<countries.length};
+    artistDiscographyCache.set(id,value);
+    return value;
+  })();
+  artistDiscographyPending.set(id,pending);
+  try{return await pending}finally{artistDiscographyPending.delete(id)}
+}
+async function fetchDiscographyTracks(releaseID) {
+  const id=String(releaseID || '');
+  if (!/^\d+$/.test(id)) throw Error('This release does not have a valid Apple Music identifier.');
+  if (discographyTrackCache.has(id)) return discographyTrackCache.get(id);
+  if (discographyTrackPending.has(id)) return discographyTrackPending.get(id);
+  const pending=(async()=>{
+    let lastFailure=null;
+    for (const country of ['KE','US']) {
+      try {
+        const entries=await itunesLookup({id,entity:'song',limit:'200',country});
+        const tracks=entries.filter(item=>item.wrapperType==='track' &&
+          String(item.collectionId || '')===id && item.trackName);
+        if (tracks.length) {
+          const names=tracks.sort((a,b)=>(Number(a.discNumber)||1)-(Number(b.discNumber)||1) ||
+            (Number(a.trackNumber)||0)-(Number(b.trackNumber)||0)).map(track=>String(track.trackName));
+          discographyTrackCache.set(id,names);
+          return names;
+        }
+      } catch (error) {lastFailure=error}
+    }
+    if (lastFailure) throw lastFailure;
+    discographyTrackCache.set(id,[]);
+    return [];
+  })();
+  discographyTrackPending.set(id,pending);
+  try{return await pending}finally{discographyTrackPending.delete(id)}
+}
+function discographyReleaseMarkup(item) {
+  const cover=item.cover?'<img class="livy-release-cover" src="'+esc(item.cover)+'" alt="" loading="lazy">':
+    '<span class="livy-release-cover livy-release-cover-fallback" aria-hidden="true">♫</span>';
+  return '<details class="livy-radar-release" data-discography-release="'+esc(item.id)+'">'+
+    '<summary>'+cover+'<span class="livy-release-summary-text"><strong>'+esc(item.title)+
+    '</strong><small>'+esc(item.type)+' · '+esc(item.date||'Date unavailable')+
+    (item.tracks?' · '+item.tracks+' tracks':'')+'</small></span>'+
+    '<span class="livy-radar-chevron" aria-hidden="true">⌄</span></summary>'+
+    '<div class="livy-release-tracks"><p class="livy-discography-note">Loading track list when expanded.</p></div>'+
+    '<div class="livy-release-link">'+releaseLink(item.url)+'</div></details>';
+}
+function attachDiscographyTrackListeners(scope) {
+  scope.querySelectorAll('[data-discography-release]').forEach(details=>{
+    details.addEventListener('toggle',async()=>{
+      if (!details.open) return;
+      const container=details.querySelector('.livy-release-tracks');
+      if (!container || details.dataset.loaded==='true') return;
+      details.dataset.loaded='true';
+      container.textContent='Loading track list…';
+      try {
+        const tracks=await fetchDiscographyTracks(details.dataset.discographyRelease);
+        if (!details.isConnected) return;
+        container.innerHTML=tracks.length?
+          '<ol>'+tracks.map(track=>'<li>'+esc(track)+'</li>').join('')+'</ol>':
+          '<p class="livy-discography-note">No individual track titles are available in the Apple Music lookup.</p>';
+      } catch(error) {
+        if (!details.isConnected) return;
+        details.dataset.loaded='false';
+        container.innerHTML='<p class="livy-discography-note">'+esc(error.message)+'</p>';
+      }
+    });
+  });
+}
+async function openArtistDiscography(details,watch) {
+  const container=details.querySelector('[data-artist-discography]');
+  if (!container) return;
+  if (!watch.apple) {
+    container.innerHTML='<p class="livy-discography-note">Apple Music ID not confirmed. Confirm the correct official artist profile above to browse their released music.</p>';
+    return;
+  }
+  container.innerHTML='<p class="livy-discography-note">Loading Apple Music releases…</p>';
+  try {
+    const result=await fetchArtistDiscography(watch.apple);
+    if (!details.isConnected || !details.open) return;
+    container.innerHTML='<h4>Previous Apple Music releases · '+result.releases.length+'</h4>'+
+      '<p class="livy-discography-note">Select a release to see its songs. Results are based on Apple Music availability, not a guaranteed complete worldwide discography.'+
+      (result.partial?' At least one storefront returned partial or limited results.':'')+'</p>'+
+      (result.releases.length?
+       '<div class="livy-discography-list">'+result.releases.map(discographyReleaseMarkup).join('')+'</div>':
+       '<p class="livy-discography-note">No earlier Apple Music collections were returned for this artist ID in the searched storefronts.</p>');
+    attachDiscographyTrackListeners(container);
+  } catch(error) {
+    if (!details.isConnected || !details.open) return;
+    container.innerHTML='<p class="livy-discography-note">'+esc(error.message)+'</p>';
+  }
+}
+function artistAccordion(watch) {
+  const id=String(watch.catalogue_id || '');
+  const ready=Boolean(watch.apple);
+  return '<details class="livy-radar-artist" data-artist-accordion="'+esc(id)+'"'+
+    (expandedRadarArtists.has(id)?' open':'')+'>'+
+    '<summary class="livy-radar-summary"><span class="livy-radar-name"><strong>'+esc(watch.name)+'</strong>'+
+    '<small>'+(ready?'Apple Music ID '+esc(watch.apple)+' · Tap to browse releases':
+      'Apple Music ID pending · Tap to identify artist')+'</small></span>'+
+    '<span class="livy-radar-chevron" aria-hidden="true">⌄</span></summary>'+
+    '<div class="livy-radar-body"><section><h4>Artist identity</h4>'+platformIdentity(watch,'apple')+
+    '<details><summary>Spotify (optional)</summary>'+platformIdentity(watch,'spotify')+'</details>'+
+    searchSpellingControls(watch)+'</section>'+
+    '<section data-artist-discography="'+esc(id)+'"><p class="livy-discography-note">'+
+    'Open this artist to load their Apple Music release history.</p></section></div></details>';
+}
+
 function artistMatchMarkup(watch, platform) {
   const candidates = Array.isArray(watch[platform + '_candidates']) ? watch[platform + '_candidates'] : [];
   if (!candidates.length) {
@@ -437,14 +601,7 @@ async function renderRadar(view) {
         `<p>Detected platform releases: ${radar.releases.length}</p></div>`;
       return;
     }
-    const watchRows = radar.watchlist.map(watch => {
-      const ready=Boolean(watch.apple);
-      return '<tr><td><strong>'+esc(watch.name)+'</strong><small style="display:block">'+
-        (ready?'Monitoring enabled with Apple Music ID':'Apple Music ID pending — select a match or enter ID')+
-        '</small>'+searchSpellingControls(watch)+'</td>'+
-        '<td>'+platformIdentity(watch,'apple')+
-        '<details><summary>Spotify (optional — not required)</summary>'+platformIdentity(watch,'spotify')+'</details></td></tr>';
-    }).join('');
+    const watchCards = radar.watchlist.map(artistAccordion).join('');
     const releases = [...radar.releases].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(release =>
       `<div class="panel"><strong>${esc(release.artist)} — ${esc(release.title)}</strong>` +
       `<p>${esc(release.kind || 'Release')} · ${esc(release.date)} · ${esc((release.sources || [release.source]).filter(Boolean).join(', '))}</p>` +
@@ -456,10 +613,26 @@ async function renderRadar(view) {
       `<button class="primary" id="discoverArtists">Discover catalogue artists</button>` +
       `<a href="https://github.com/Nildaproduction/wma-operations-hub/actions/workflows/radar.yml" target="_blank" rel="noopener noreferrer">Manual test email (GitHub Actions)</a></div>` +
       `<p class="muted">Apple Music only is enough to monitor an artist. Spotify ID is optional and does not affect Apple Music scanning. Find the artist using catalogue spellings or enter their Apple Music numeric artist ID for verification. An Apple Music ID is not a Spotify ID.</p>` +
-      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><div class="scroll"><table><thead><tr><th>Catalogue artist</th><th>Apple Music artist ID and monitoring</th></tr></thead><tbody>${watchRows || `<tr><td colspan="2">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</td></tr>`}</tbody></table></div></div>` +
+      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><p class="livy-discography-note">Tap an artist to expand their discography. Tap again to minimise. Albums, EPs and singles are loaded from Apple Music when you open the artist.</p><div class="livy-radar-grid">${watchCards || `<p class="muted">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</p>`}</div></div>` +
       `<div class="panel"><h3>Platform connection errors</h3>${(radar.scan_errors || []).map(error => `<p>${esc(error)}</p>`).join('') || '<p class="muted">No reported platform errors.</p>'}</div>` +
       `<div><h3>Latest releases · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
     $('discoverArtists').onclick = event => discoverArtists(event.currentTarget);
+    view.querySelectorAll('[data-artist-accordion]').forEach(details => {
+      const id=String(details.dataset.artistAccordion);
+      const watch=radar.watchlist.find(item=>String(item.catalogue_id)===id);
+      if (!watch) return;
+      details.addEventListener('toggle',event=>{
+        if (event.target !== details) return;
+        if (details.open) {
+          expandedRadarArtists.add(id);
+          openArtistDiscography(details,watch);
+        } else {
+          expandedRadarArtists.delete(id);
+        }
+      });
+      if (details.open) openArtistDiscography(details,watch);
+    });
+
     view.querySelectorAll('[data-confirm-platform]').forEach(button => {
       button.onclick = async () => {
         try { await confirmCandidate(button); } catch (error) { alert(error.message); }

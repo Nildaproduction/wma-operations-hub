@@ -1,7 +1,7 @@
 /* LIVY application updates — intentionally independent of the private catalogue. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '5.2.0';
+  const CURRENT_VERSION = '5.3.0';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
