@@ -108,5 +108,12 @@ const request=(body,token='Bearer token',origin=base)=>new Request('https://exam
  assert.equal(r.status,400);
  r=await apiHandler(request({mode:'chat',question:''}));
  assert.equal(r.status,400);
+ // Modern Supabase project: named publishable keys are available without the legacy anon key.
+ fakeEnv.SUPABASE_PUBLISHABLE_KEYS=JSON.stringify({default:'sb_publishable_test'});
+ delete fakeEnv.SUPABASE_ANON_KEY;
+ const beforeNamed=calls.length;
+ r=await apiHandler(request({mode:'chat',question:'Authenticated using named key'}));
+ assert.equal(r.status,200);
+ assert.equal(calls[beforeNamed].opts.headers.apikey,'sb_publishable_test');
  console.log('Gemini Vision & Voice integration: frontend, auth, origin protection, chat, image extraction, validation, no frontend secret passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
