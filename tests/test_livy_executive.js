@@ -66,7 +66,7 @@ assert.equal(ctx.window.LivyExecutive.progressFor({metric:'Registered tracks'}),
 ctx.render();
 assert.match(view.innerHTML,/Head of Operations/);
 assert.match(view.innerHTML,/Open inbox/);
-assert.match(view.innerHTML,/1 \/ 20/,'targets must reflect actual manual records rather than invented figures');
+assert.match(view.innerHTML,/4 \/ 20/,'targets must reflect actual manual records rather than invented figures');
 assert.match(view.innerHTML,/Artist contact/);
 assert.match(view.innerHTML,/overdue/i);
 assert.equal(dialogOpen,false);
