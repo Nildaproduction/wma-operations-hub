@@ -1,0 +1,44 @@
+name: LIVY frontend syntax checks
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'radar-ui.js'
+      - '.github/workflows/livy-frontend-check.yml'
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Parser(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active=False; self.scripts=[]; self.buf=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script':
+                      self.active=not dict(attrs).get('src')
+                      self.buf=[]
+              def handle_data(self,data):
+                  if self.active: self.buf.append(data)
+              def handle_endtag(self,tag):
+                  if tag=='script' and self.active:
+                      self.scripts.append(''.join(self.buf)); self.active=False
+          p=Parser();p.feed(Path('index.html').read_text())
+          assert p.scripts, 'No inline scripts found'
+          for i,s in enumerate(p.scripts):
+              Path(f'/tmp/livy-inline-{i}.js').write_text(s)
+          print('Extracted',len(p.scripts),'inline scripts')
+          PY
+      - name: Check JavaScript syntax
+        run: |
+          for file in /tmp/livy-inline-*.js radar-ui.js; do node --check "$file"; done
+      - name: Run existing radar tests
+        run: python3 -m unittest discover -s tests -v
