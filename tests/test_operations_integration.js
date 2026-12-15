@@ -4,7 +4,7 @@ const index=fs.readFileSync('index.html','utf8');
 const moduleCode=fs.readFileSync('livy-operations.js','utf8');
 const worker=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
-assert.equal(version.version,'5.3.0');
+assert.equal(version.version,'5.4.0');
 assert.match(index, /src="\.\/livy-operations\.js"/);
 assert.match(moduleCode, /nav.id=\x27livyMobileNav\x27/);
 assert.match(index, /#workspace>main/);
