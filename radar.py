@@ -70,7 +70,7 @@ def artist_spellings(artist):
     for field in ("search_spellings", "aliases", "spellings"):
         value = artist.get(field, "")
         if isinstance(value, str):
-            raw.extend(re.split(r"[,;\\n|]", value))
+            raw.extend(re.split(r"[,;|]", value.replace(chr(10), ",")))
         elif isinstance(value, (list, tuple)):
             raw.extend(value)
     values = []
