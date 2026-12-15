@@ -7,10 +7,10 @@ const index=fs.readFileSync('index.html','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
 
-assert.equal(version.version,'5.6.0');
+assert.equal(version.version,'6.0.0');
 assert.match(index,/src="\.\/livy-playlist-scanner\.js"/);
 assert.match(sw,/livy-playlist-scanner\.js/);
-assert.match(sw,/wma-cloud-v18/);
+assert.match(sw,/wma-cloud-v20/);
 assert.match(ops,/Playlist description<textarea name="description"/);
 assert.match(ops,/data-save-playlist-description/);
 assert.match(ops,/data-scan-playlist/);
