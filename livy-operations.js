@@ -58,10 +58,36 @@ function renderAmbassadors(){
  return '<section class="panel"><h3>Campus ambassador programme</h3><p class="muted">Track contacts and manually verified registrations. Unverified estimates are not counted as confirmed sign-ups.</p><form class="livy-form" id="ambassadorForm"><label>Ambassador name<input name="name" required maxlength="150"></label><label>Campus<input name="campus" maxlength="150"></label><label>Verified sign-ups<input name="signups" type="number" min="0" step="1" value="0" required></label><button class="primary">Add ambassador</button></form></section><div class="cards">'+progress('Ambassadors',records.length)+progress('Verified sign-ups',records.reduce((n,r)=>n+(Number(r.signups)||0),0))+'</div><section class="panel"><h3>Ambassadors</h3>'+
  (records.length?records.map(r=>'<div class="livy-item"><strong>'+html(r.name)+'</strong><small>'+html(r.campus||'Campus unspecified')+' · '+html(r.signups)+' sign-ups</small><button data-ambassador-delete="'+html(r.id)+'">Remove</button></div>').join(''):empty('No ambassador records entered.'))+'</section>';
 }
-const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['ambassadors','Ambassadors']];
+function exportOperations(){
+  const sheets=[
+    ['Overview',[['LIVY operations report'],['Exported on',today()],['Registered tracks',catalogueTotal()],['Explicitly uploaded tracks',db.releases.filter(r=>r.uploadStatus==='uploaded').reduce((n,r)=>n+trackCount(r),0)],['Main artists',db.artists.filter(a=>a.role!=='collaborator').length]]],
+    ['Recruitment',[['Name','Stage','Follow up','Notes'],...items('pipeline').map(x=>[x.name,x.stage,x.followUp||'',x.notes||''])]],
+    ['Permissions',[['Artist or release','Status','Notes'],...items('rights').map(x=>[x.title,x.status,x.notes||''])]],
+    ['Playlist planning',[['Playlist','Artist','Status'],...items('playlists').map(x=>[x.name,x.artist||'',x.status])]],
+    ['Ambassadors',[['Name','Campus','Verified registrations'],...items('ambassadors').map(x=>[x.name,x.campus||'',x.signups||0])]],
+    ['Release calendar',[['Date','Release','Artist'],...db.releases.filter(r=>r.releaseDate).map(r=>[r.releaseDate,r.title,artistName(r.artistId)])]]
+  ];
+  download(xlsx(sheets),'LIVY-operations-'+today()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+function renderRoadmap(){
+ const features=[
+  ['Release registrations and track counts','Available'],
+  ['Automatic catalogue-to-radar watchlist','Available; external matches may need review'],
+  ['Recruitment, rights and playlist planning','Available'],
+  ['Release calendar and operations export','Available'],
+  ['Campus ambassador records','Available'],
+  ['Mobile app navigation','Available on small screens'],
+  ['Background device push notifications','Not yet implemented'],
+  ['Full generative AI assistant','Not connected'],
+  ['Team-specific secure permissions','Not yet implemented'],
+  ['Cross-platform verified stream counts','Requires authorised source data']
+ ];
+ return '<section class="panel"><h3>Feature delivery status</h3><p class="muted">Software version and feature completion are different. These statuses describe what is present in the application code.</p>'+features.map(([name,status])=>'<div class="livy-item"><strong>'+html(name)+'</strong><small>'+html(status)+'</small></div>').join('')+'</section>';
+}
+const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['ambassadors','Ambassadors'],['roadmap','Feature status']];
 function renderOperations(){
  const v=$('view');if(!v)return;
- const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,ambassadors:renderAmbassadors}[selectedSection] || renderOverview;
+ const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,ambassadors:renderAmbassadors,roadmap:renderRoadmap}[selectedSection] || renderOverview;
  v.innerHTML='<div class="livy-section-top"><div><h2>LIVY Operations Command Centre</h2><p class="muted">Your private operational records · no automatic publication or outbound messages</p></div></div><div class="livy-tabs">'+sections.map(([key,name])=>'<button data-command-tab="'+key+'"'+(selectedSection===key?' class="active"':'')+'>'+name+'</button>').join('')+'</div>'+body();
  v.querySelectorAll('[data-command-tab]').forEach(b=>b.onclick=()=>{selectedSection=b.dataset.commandTab;renderOperations()});
  const forms={recruitForm:['pipeline','name'],rightsForm:['rights','title'],playlistForm:['playlists','name'],ambassadorForm:['ambassadors','name']};
@@ -94,7 +120,7 @@ function renderOperations(){
    });
  }
  const report=$('commandReport');
- if(report)report.onclick=()=>exportExcel(false);
+ if(report)report.onclick=exportOperations;
  const radar=$('syncRadarArtists');
  if(radar)radar.onclick=syncRadarNow;
 }
