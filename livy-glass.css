@@ -149,3 +149,39 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
   background:rgba(27,22,35,.95)!important;
  }
 }
+
+/* LIVY 5.5 · rightsholder media desk and accessible track download controls */
+.livy-media-dialog{
+  width:min(800px,calc(100vw - 24px));max-width:800px;
+  max-height:min(90dvh,900px);overflow:auto;padding:22px;
+  background:rgba(29,23,42,.95)!important;
+  color:#f8f4f8;border:1px solid rgba(255,255,255,.17);
+  border-radius:24px;box-shadow:0 28px 110px #000b;
+  -webkit-backdrop-filter:blur(25px);backdrop-filter:blur(25px);
+}
+.livy-media-dialog::backdrop{background:rgba(0,0,0,.68);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.livy-media-head{display:flex;align-items:start;justify-content:space-between;gap:12px}
+.livy-media-head h2{font-size:22px;line-height:1.25;overflow-wrap:anywhere;margin:10px 0}
+.livy-media-head small{letter-spacing:.12em;color:#ffadbb;font-size:10px}
+.livy-media-head p{color:#d7cbd4;margin:0 0 15px}
+.livy-media-head button{flex:0 0 auto;min-width:44px}
+.livy-media-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:17px 0}
+.livy-media-section{display:grid;gap:10px;align-content:start;padding:16px;background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.13);border-radius:17px}
+.livy-media-section h3{margin:0}
+.livy-media-section label:not(.livy-media-confirm){display:grid;gap:6px}
+.livy-media-section button{width:100%}
+.livy-media-confirm{display:flex;flex-direction:row;align-items:center;gap:10px;margin:12px 0;
+  font-size:13px;color:#f5e9ee}
+.livy-media-confirm input{width:22px;height:22px;flex:0 0 auto}
+#livyMediaStatus{min-height:22px;color:#ffb4c0}
+.radar-asset-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
+.radar-track-asset{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.radar-track-asset span{flex:1 1 120px;overflow-wrap:anywhere}
+.radar-track-asset button{min-height:35px;padding:6px 9px}
+@media(max-width:700px){
+ .livy-media-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 18px);padding:14px}
+ .livy-media-layout{grid-template-columns:minmax(0,1fr)}
+ .livy-media-section{padding:12px}
+}
