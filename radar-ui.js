@@ -423,7 +423,8 @@ function discographyReleaseMarkup(item) {
     '</strong><small>'+esc(item.type)+' · '+esc(item.date||'Date unavailable')+
     (item.tracks?' · '+item.tracks+' tracks':'')+'</small></span>'+
     '<span class="livy-radar-chevron" aria-hidden="true">⌄</span></summary>'+
-    '<div class="livy-release-tracks"><p class="livy-discography-note">Tap to see the track list.</p></div></details>';
+    '<div class="livy-release-tracks"><p class="livy-discography-note">Loading track list when expanded.</p></div>'+
+    '<div class="livy-release-link">'+releaseLink(item.url)+'</div></details>';
 }
 function attachDiscographyTrackListeners(scope) {
   scope.querySelectorAll('[data-discography-release]').forEach(details=>{
@@ -620,7 +621,8 @@ async function renderRadar(view) {
       const id=String(details.dataset.artistAccordion);
       const watch=radar.watchlist.find(item=>String(item.catalogue_id)===id);
       if (!watch) return;
-      details.addEventListener('toggle',()=>{
+      details.addEventListener('toggle',event=>{
+        if (event.target !== details) return;
         if (details.open) {
           expandedRadarArtists.add(id);
           openArtistDiscography(details,watch);
