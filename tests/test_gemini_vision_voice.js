@@ -44,7 +44,7 @@ browser.render();
 assert.match(view.innerHTML,/LIVY Head of Operations/);
 assert.match(view.innerHTML,/Share screen &amp; capture|Share screen & capture/);
 assert.match(view.innerHTML,/Choose screenshot/);
-assert.match(view.innerHTML,/Analyse/);
+assert.match(ui,/Analyse image with Gemini/);
 assert.match(view.innerHTML,/Include limited dashboard totals/);
 assert.match(view.innerHTML,/Speech|Speak to LIVY/);
 assert.deepEqual(JSON.parse(JSON.stringify(fakeWindow.LivyHeadOfOperations.getState())),
