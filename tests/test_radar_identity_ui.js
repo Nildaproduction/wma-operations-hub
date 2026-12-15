@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const source = fs.readFileSync('radar-ui.js','utf8');
 const context = {livyAnswer:()=>'', URL, URLSearchParams, console, fetch:async()=>({ok:true,json:async()=>({results:[]})})};
 vm.createContext(context);
-vm.runInContext(source+'\nthis.testApi={artistSpellings, normalized, candidateMatchInfo, candidateScore, bestCandidate, officialArtistProfile};',context);
+vm.runInContext(source+'\nthis.testApi={artistSpellings, normalized, candidateMatchInfo, candidateScore, bestCandidate, officialArtistProfile, resolveAppleMusicArtist};',context);
 const a=context.testApi;
 const artist={name:'Tíki ziki',search_spellings:'Tiki ziki music',albums:['Don’t You Know'],songs:[]};
 assert.equal(a.normalized('TIKI-ZIKI'),'tiki ziki');
@@ -27,4 +27,21 @@ assert.match(source,/Candidate ID:/);
 assert.match(source,/Search spellings/);
 assert.match(source,/function platformIdentity/);
 assert.match(source,/Candidate ID:/);
-console.log('Spelling-based Radar identity and official artist ID UI checks passed');
+assert.match(source,/Apple Music only is enough to monitor an artist/);
+assert.match(source,/Spotify \\(optional/);
+(async()=>{
+  const calls=[];
+  context.fetch=async url=>{
+    calls.push(String(url));
+    return {ok:true,json:async()=>({results:[{wrapperType:'artist',artistId:1534272288,
+      artistName:'Lilmaina',artistLinkUrl:'https://music.apple.com/us/artist/lilmaina/1534272288'}]})};
+  };
+  const found=await a.resolveAppleMusicArtist('1534272288');
+  assert.equal(found.id,'1534272288');
+  assert.equal(found.name,'Lilmaina');
+  assert.ok(calls[0].includes('itunes.apple.com/lookup?'));
+  assert.ok(calls[0].includes('id=1534272288'));
+  context.fetch=async()=>({ok:true,json:async()=>({results:[]})});
+  await assert.rejects(a.resolveAppleMusicArtist('98765432'),/No matching artist/);
+  console.log('Spelling-based Radar and Apple-only ID workflow checks passed');
+})().catch(err=>{console.error(err);process.exitCode=1;});
