@@ -53,6 +53,34 @@ function renderPlaylists(){
  return '<section class="panel"><h3>Playlist planning</h3><p class="muted">Track proposed playlists and curatorial status. This does not publish to streaming services.</p><form class="livy-form" id="playlistForm"><label>Playlist name<input name="name" required maxlength="150" placeholder="SoundPrint: Artist"></label><label>Artist or theme<input name="artist" maxlength="150"></label><label>Status<select name="status">'+options(['idea','in preparation','ready for review','published'],'idea')+'</select></label><button class="primary">Add playlist plan</button></form></section><section class="panel"><h3>Planned playlists · '+records.length+'</h3>'+
  (records.length?records.map(r=>'<div class="livy-item"><strong>'+html(r.name)+'</strong>'+phase(r.status)+'<small>'+html(r.artist||'No artist assigned')+'</small><button data-playlist-delete="'+html(r.id)+'">Remove</button></div>').join(''):empty('No playlist plans yet.'))+'</section>';
 }
+function renderPlaylistRecommendations(){
+ const engine=window.LivyPlaylistRecommendations;
+ return engine ? engine.render(db) :
+   '<section class="panel"><h3>Playlist Recommendations</h3><p class="muted">Recommendation module unavailable. Check the application asset loading.</p></section>';
+}
+function savePlaylistShortlist(track){
+ const id='apple:'+String(track.id);
+ if(items('playlistShortlist').some(x=>x.id===id)){
+   alert('This track is already in the shortlist.');return;
+ }
+ persistChange(d=>{
+   d.playlistShortlist=Array.isArray(d.playlistShortlist)?d.playlistShortlist:[];
+   if(d.playlistShortlist.some(x=>x.id===id))return;
+   d.playlistShortlist.push({
+     id,appleTrackId:String(track.id),appleArtistId:String(track.artistId),
+     artist:String(track.artist),title:String(track.title),
+     country:String(track.country),date:String(track.date||''),
+     genre:String(track.genre||''),url:String(track.url||''),
+     score:Number(track.score)||0,source:'Apple iTunes Search API',
+     savedAt:stamp()
+   });
+ },'Added playlist shortlist song',String(track.artist)+' — '+String(track.title));
+}
+function removePlaylistShortlist(id){
+ persistChange(d=>{
+   d.playlistShortlist=(d.playlistShortlist||[]).filter(x=>x.id!==id);
+ },'Removed playlist shortlist song',id);
+}
 function renderAmbassadors(){
  const records=items('ambassadors');
  return '<section class="panel"><h3>Campus ambassador programme</h3><p class="muted">Track contacts and manually verified registrations. Unverified estimates are not counted as confirmed sign-ups.</p><form class="livy-form" id="ambassadorForm"><label>Ambassador name<input name="name" required maxlength="150"></label><label>Campus<input name="campus" maxlength="150"></label><label>Verified sign-ups<input name="signups" type="number" min="0" step="1" value="0" required></label><button class="primary">Add ambassador</button></form></section><div class="cards">'+progress('Ambassadors',records.length)+progress('Verified sign-ups',records.reduce((n,r)=>n+(Number(r.signups)||0),0))+'</div><section class="panel"><h3>Ambassadors</h3>'+
@@ -84,12 +112,15 @@ function renderRoadmap(){
  ];
  return '<section class="panel"><h3>Feature delivery status</h3><p class="muted">Software version and feature completion are different. These statuses describe what is present in the application code.</p>'+features.map(([name,status])=>'<div class="livy-item"><strong>'+html(name)+'</strong><small>'+html(status)+'</small></div>').join('')+'</section>';
 }
-const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['ambassadors','Ambassadors'],['roadmap','Feature status']];
+const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['recommendations','Recommendations'],['ambassadors','Ambassadors'],['roadmap','Feature status']];
 function renderOperations(){
  const v=$('view');if(!v)return;
- const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,ambassadors:renderAmbassadors,roadmap:renderRoadmap}[selectedSection] || renderOverview;
+ const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,recommendations:renderPlaylistRecommendations,ambassadors:renderAmbassadors,roadmap:renderRoadmap}[selectedSection] || renderOverview;
  v.innerHTML='<div class="livy-section-top"><div><h2>LIVY Operations Command Centre</h2><p class="muted">Your private operational records · no automatic publication or outbound messages</p></div></div><div class="livy-tabs">'+sections.map(([key,name])=>'<button data-command-tab="'+key+'"'+(selectedSection===key?' class="active"':'')+'>'+name+'</button>').join('')+'</div>'+body();
  v.querySelectorAll('[data-command-tab]').forEach(b=>b.onclick=()=>{selectedSection=b.dataset.commandTab;renderOperations()});
+ if(selectedSection==='recommendations'&&window.LivyPlaylistRecommendations){
+   window.LivyPlaylistRecommendations.bind(v,db,()=>db,savePlaylistShortlist,removePlaylistShortlist);
+ }
  const forms={recruitForm:['pipeline','name'],rightsForm:['rights','title'],playlistForm:['playlists','name'],ambassadorForm:['ambassadors','name']};
  for(const [id,[collection,field]] of Object.entries(forms)){
    const form=v.querySelector('#'+id);
@@ -203,6 +234,13 @@ livyAnswer=function(question){
  if(/permission|rights|approval/.test(q)){
    const records=items('rights');
    return 'Recorded permission entries: '+records.length+'. Approved: '+records.filter(x=>x.status==='approved').length+'.\n'+(records.filter(x=>x.status!=='approved').slice(0,10).map(x=>x.title+' — '+x.status).join('\n')||'No outstanding permission records.');
+ }
+ if(/playlist recommendation|recommend.*r.?n.?b|top playlist songs|ranked tracks/.test(q)){
+   const e=window.LivyPlaylistRecommendations;
+   const a=e?e.resultsArtists():[],songs=e?e.resultsSongs():[];
+   return 'Playlist data-ranked suggestions: '+a.length+' artist profiles searched; '+songs.length+
+     ' official Apple track records returned. Top suggestions: '+(songs.slice(0,5).map(x=>x.artist+' — '+x.title+' ('+x.score+'/100 fit score)').join('; ')||'Open Operations → Recommendations and select Find verified recommendations.')+
+     '. Scores indicate genre, recency, Apple metadata and WMA catalogue evidence—not plays or popularity.';
  }
  if(/playlist|soundprint/.test(q)){
    const plans=items('playlists');
