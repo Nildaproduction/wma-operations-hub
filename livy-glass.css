@@ -1,0 +1,158 @@
+/* LIVY 5.3 — adaptive, touch-first frosted glass appearance. No external assets. */
+:root{
+  --livy-glass:rgba(35,29,42,.65);
+  --livy-glass-deep:rgba(21,18,27,.76);
+  --livy-glass-highlight:rgba(255,255,255,.16);
+  --livy-glass-edge:rgba(255,255,255,.13);
+  --livy-glass-shadow:0 20px 48px rgba(0,0,0,.33);
+  --livy-accent:#ff506c;
+}
+html{color-scheme:dark}
+body{
+  background:
+    radial-gradient(ellipse 78vw 62vh at 95% 2%,rgba(201,31,73,.29),transparent 65%),
+    radial-gradient(ellipse 75vw 80vh at -10% 78%,rgba(110,61,148,.25),transparent 70%),
+    radial-gradient(ellipse 50vw 60vh at 75% 85%,rgba(80,93,172,.15),transparent 75%),
+    #0c0b11;
+  background-attachment:fixed;
+  color:#f7f4f8;
+}
+#workspace>header{
+  background:linear-gradient(138deg,rgba(36,29,40,.83),rgba(21,19,30,.73))!important;
+  border-bottom:1px solid var(--livy-glass-edge);
+  box-shadow:0 10px 35px rgba(0,0,0,.15);
+  -webkit-backdrop-filter:blur(24px) saturate(165%);
+  backdrop-filter:blur(24px) saturate(165%);
+}
+#login,#briefing,dialog,
+#workspace .panel,#workspace .metric,#workspace .hero,
+#workspace .chatline,#workspace .livy-item,
+#workspace .livy-calendar-row,
+#livyUpdateBanner,#livyMobileNav,#livyMoreMenu{
+  background:linear-gradient(155deg,rgba(255,255,255,.095),rgba(255,255,255,.015) 45%),
+             var(--livy-glass)!important;
+  border:1px solid var(--livy-glass-edge)!important;
+  box-shadow:inset 0 1px 0 var(--livy-glass-highlight),var(--livy-glass-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(155%);
+  backdrop-filter:blur(22px) saturate(155%);
+}
+#login{background:linear-gradient(155deg,rgba(80,36,57,.6),rgba(21,18,30,.82))!important}
+#workspace .panel,#workspace .hero,#login,#briefing,dialog{border-radius:22px}
+#workspace .metric{border-radius:17px}
+#workspace .hero{
+  background:radial-gradient(ellipse at 90% -10%,rgba(244,62,101,.28),transparent 75%),var(--livy-glass)!important;
+}
+#workspace h1,#workspace h2,#workspace h3{letter-spacing:-.025em}
+#workspace .metric strong{color:#ff657b}
+#workspace .panel p,#workspace .livy-item p{line-height:1.55}
+#workspace button,#login button,#briefing button,#livyUpdateBanner button,
+#workspace input,#workspace select,#workspace textarea,#login input,
+#workspace summary{
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+button,select,input,textarea{transition:background-color .2s ease,border-color .2s ease,transform .18s ease,box-shadow .2s ease}
+button,#workspace .livy-tabs button,#workspace .tools button{
+  background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.025));
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:13px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 6px 16px rgba(0,0,0,.13);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+button.primary,#workspace button.primary{
+  background:linear-gradient(130deg,rgba(255,101,125,.96),rgba(200,22,60,.91));
+  border:1px solid rgba(255,193,204,.23);
+  color:white;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 9px 25px rgba(203,25,62,.22);
+}
+button:active:not(:disabled){transform:scale(.975)}
+button:hover:not(:disabled){border-color:rgba(255,120,148,.52)}
+button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #ff8196;outline-offset:3px
+}
+#workspace input,#workspace select,#workspace textarea,#login input{
+  background:rgba(18,17,25,.56);
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:13px;
+  color:#fff;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+#workspace table{border-collapse:separate;border-spacing:0}
+#workspace th,#workspace td{border-bottom:1px solid rgba(255,255,255,.11)}
+#workspace th{color:#dfcfd7}
+#workspace .livy-tabs button.active,#workspace #nav button.active{
+  color:#ff8398;background:rgba(250,65,99,.13);border-color:rgba(255,122,153,.54)
+}
+#livyUpdateBanner{background:rgba(40,29,45,.92)!important}
+#livyMobileNav,#livyMoreMenu{background:rgba(20,17,29,.76)!important}
+#livyMobileNav button{min-height:44px;box-shadow:none!important}
+#livyMoreMenu button{min-height:44px}
+#workspace .livy-item,#workspace .livy-calendar-row{
+  border-radius:14px;padding:13px;margin:9px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.07)
+}
+/* Expandable discography cards. Native details support tap-to-open and close. */
+.livy-radar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;margin-top:16px}
+#workspace details.livy-radar-artist{
+  min-width:0;border-radius:20px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.015)),rgba(30,24,37,.65);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 15px 32px rgba(0,0,0,.19);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
+}
+#workspace .livy-radar-artist>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;
+  padding:18px;min-height:68px;
+}
+#workspace .livy-radar-artist>summary::-webkit-details-marker,
+#workspace .livy-radar-release>summary::-webkit-details-marker{display:none}
+.livy-radar-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.livy-radar-name strong,.livy-radar-name small{display:block}
+.livy-radar-name strong{font-size:16px;font-weight:720}
+.livy-radar-name small{margin-top:5px;font-size:12px;line-height:1.4;color:#c6bdcb}
+.livy-radar-chevron{color:#ff9fb0;font-size:21px;transition:transform .2s ease}
+details[open]>.livy-radar-summary .livy-radar-chevron{transform:rotate(180deg)}
+.livy-radar-body{padding:0 16px 16px;border-top:1px solid rgba(255,255,255,.10)}
+.livy-radar-body>section{padding-top:14px}
+.livy-radar-body details{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;margin:8px 0}
+.livy-radar-body summary{cursor:pointer}
+.livy-radar-body code{font-size:12px;overflow-wrap:anywhere;white-space:normal;color:#ffd0d9}
+.livy-radar-candidate{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.11)}
+.livy-radar-identity{display:grid;gap:4px;margin:8px 0}
+.livy-radar-body .livy-radar-input input{margin:8px 0}
+.livy-discography-list{display:grid;gap:10px;margin-top:12px}
+#workspace details.livy-radar-release{
+  border-radius:14px;border:1px solid rgba(255,255,255,.13);
+  background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.01)),rgba(22,20,29,.64);
+  margin:0;padding:0;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+}
+.livy-radar-release>summary{display:flex;align-items:center;gap:12px;padding:10px;min-height:66px;list-style:none}
+.livy-release-cover{width:52px;height:52px;flex:none;border-radius:10px;object-fit:cover;background:rgba(255,255,255,.08)}
+.livy-release-cover-fallback{display:grid;place-items:center;font-size:21px;color:#ff7c9c}
+.livy-release-summary-text{min-width:0;flex:1;display:grid;gap:5px}
+.livy-release-summary-text strong{overflow-wrap:anywhere}
+.livy-release-summary-text small{color:#c9bfc9;line-height:1.4}
+.livy-release-tracks{padding:10px 14px 14px;border-top:1px solid rgba(255,255,255,.13)}
+.livy-release-tracks ol{padding-left:23px;margin:6px 0 12px}
+.livy-release-tracks li{padding:4px 0;overflow-wrap:anywhere}
+.livy-release-link{font-size:13px}
+.livy-discography-note{color:#bdb4c1;font-size:12px;line-height:1.5}
+@media(max-width:700px){
+  #workspace>main{scrollbar-width:none}
+  #workspace .panel{border-radius:20px}
+  #workspace .livy-radar-grid{grid-template-columns:minmax(0,1fr)}
+  #workspace button{min-height:44px}
+  #livyUpdateBanner{background:rgba(40,29,45,.94)!important}
+  #workspace input,#workspace textarea,#workspace select{font-size:16px}
+  .livy-radar-body{padding:0 12px 14px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+@supports not ((-webkit-backdrop-filter:blur(2px)) or (backdrop-filter:blur(2px))){
+  #workspace .panel,#workspace .metric,#workspace>header,#login,#livyMobileNav,#livyMoreMenu,
+  #workspace details.livy-radar-artist,#workspace details.livy-radar-release{
+    background:#221b29!important
+  }
+}
