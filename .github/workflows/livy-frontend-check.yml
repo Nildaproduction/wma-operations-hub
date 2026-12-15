@@ -9,6 +9,10 @@ on:
       - 'app-update.js'
       - 'livy-operations.js'
       - 'livy-ai-gemini.js'
+      - 'livy-playlist-scanner.js'
+      - 'livy-playlist-recs.js'
+      - 'livy-executive.js'
+      - 'livy-meeting-room.js'
       - 'supabase/functions/livy-ai/index.ts'
       - 'supabase/config.toml'
       - 'sw.js'
@@ -48,7 +52,7 @@ jobs:
           PY
       - name: Check JavaScript syntax
         run: |
-          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js livy-ai-gemini.js livy-media-assets.js app-update.js sw.js; do node --check "$file"; done
+          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js livy-ai-gemini.js livy-playlist-scanner.js livy-playlist-recs.js livy-executive.js livy-meeting-room.js livy-media-assets.js app-update.js sw.js; do node --check "$file"; done
           node -e "const v=require('./version.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(v.version))process.exit(1)"
       - name: Run existing radar tests
         run: python3 -m unittest discover -s tests -v
@@ -72,3 +76,11 @@ jobs:
         run: node tests/test_authorized_media_assets.js
       - name: Test Gemini Vision and Voice integration
         run: node tests/test_gemini_vision_voice.js
+      - name: Test playlist description scanner
+        run: node tests/test_playlist_description_scanner.js
+      - name: Test metadata-based song recommendations
+        run: node tests/test_playlist_recommendations.js
+      - name: Test LIVY AI Meeting Room
+        run: node tests/test_livy_meeting_room.js
+      - name: Test unified executive operations
+        run: node tests/test_livy_executive.js
