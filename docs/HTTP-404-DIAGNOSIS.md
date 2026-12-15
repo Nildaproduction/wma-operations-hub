@@ -16,6 +16,10 @@ The repository GitHub API reports `has_pages: false` and no Pages build is confi
 
 The GitHub Pages enable API returned `403 Resource not accessible by integration`; this session has repository administration metadata but lacks write permission for Pages configuration. A repository maintainer must enable Pages once in GitHub Settings.
 
+## Resolution
+
+GitHub Pages was enabled and set to deploy from GitHub Actions. PR #16 merged the explicit Pages workflow, and workflow run `49639866539` completed successfully. GitHub reports Pages build commit `d626d2429621df53a1e4bc222f936c7490b19d86` with status `built`.
+
 ## Live reproduction attempt
 
 The deployed URL and asset investigation targets could not be reached from this environment because DNS resolution for `nildaproduction.github.io` failed:
