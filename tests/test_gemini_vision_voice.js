@@ -59,6 +59,10 @@ const serverContext={
  fetch:async(url,opts)=>{
    calls.push({url,opts});
    if(String(url).endsWith('/auth/v1/user'))return new Response(JSON.stringify({id:'user-123'}),{status:200});
+   if(String(url).includes('rss.applemarketingtools.com'))return new Response(JSON.stringify({feed:{results:[
+     {id:'chart-1',name:'Test song',artistName:'Example',url:'https://music.apple.com/ke/song/test',releaseDate:'2026-12-01'},
+     {id:'chart-2',name:'Second song',artistName:'Example Two',url:'https://untrusted.example/track'}
+   ]}}),{status:200});
    if(String(url).includes('generateContent')){
       const body=JSON.parse(opts.body);
       const vision=body.generationConfig?.responseMimeType==='application/json';
@@ -108,6 +112,16 @@ const request=(body,token='Bearer token',origin=base)=>new Request('https://exam
  assert.equal(r.status,400);
  r=await apiHandler(request({mode:'chat',question:''}));
  assert.equal(r.status,400);
+ r=await apiHandler(request({mode:'charts',country:'ke'}));
+ assert.equal(r.status,200,'Apple country chart fetch allowed for authenticated user');
+ const chart=await r.json();
+ assert.equal(chart.source,'Apple Marketing Tools RSS');
+ assert.equal(chart.country,'ke');
+ assert.equal(chart.results.length,2);
+ assert.equal(chart.results[0].name,'Test song');
+ assert.equal(chart.results[1].url,'','untrusted chart URLs are never exposed as live links');
+ r=await apiHandler(request({mode:'charts',country:'ZZ'}));
+ assert.equal(r.status,400,'invalid countries rejected before fetching external chart');
  // Modern Supabase project: named publishable keys are available without the legacy anon key.
  fakeEnv.SUPABASE_PUBLISHABLE_KEYS=JSON.stringify({default:'sb_publishable_test'});
  delete fakeEnv.SUPABASE_ANON_KEY;

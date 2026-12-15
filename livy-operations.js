@@ -49,9 +49,24 @@ function renderRights(){
  (records.length?records.map(r=>'<div class="livy-item"><strong>'+html(r.title)+'</strong>'+phase(r.status)+'<p>'+html(r.notes||'')+'</p><button data-rights-delete="'+html(r.id)+'">Remove</button></div>').join(''):empty('No rights records entered.'))+'</section>';
 }
 function renderPlaylists(){
- const records=items('playlists');
- return '<section class="panel"><h3>Playlist planning</h3><p class="muted">Track proposed playlists and curatorial status. This does not publish to streaming services.</p><form class="livy-form" id="playlistForm"><label>Playlist name<input name="name" required maxlength="150" placeholder="SoundPrint: Artist"></label><label>Artist or theme<input name="artist" maxlength="150"></label><label>Status<select name="status">'+options(['idea','in preparation','ready for review','published'],'idea')+'</select></label><button class="primary">Add playlist plan</button></form></section><section class="panel"><h3>Planned playlists · '+records.length+'</h3>'+
- (records.length?records.map(r=>'<div class="livy-item"><strong>'+html(r.name)+'</strong>'+phase(r.status)+'<small>'+html(r.artist||'No artist assigned')+'</small><button data-playlist-delete="'+html(r.id)+'">Remove</button></div>').join(''):empty('No playlist plans yet.'))+'</section>';
+ const records=items('playlists'),scanner=window.LivyPlaylistScanner;
+ const selected=records.find(r=>r.id===scanner?.getSelected());
+ return '<section class="panel"><h3>Playlist planning</h3>'+
+  '<p class="muted">Describe the genre, mood and countries you want. LIVY will scan available music metadata and rank possible songs. Nothing is published automatically.</p>'+
+  '<form class="livy-form" id="playlistForm">'+
+   '<label>Playlist name<input name="name" required maxlength="150" placeholder="RnB City"></label>'+
+   '<label>Artist or theme<input name="artist" maxlength="150" placeholder="Kenya and Tanzania"></label>'+
+   '<label>Status<select name="status">'+options(['idea','in preparation','ready for review','published'],'idea')+'</select></label>'+
+   '<label class="livy-scanner-description">Playlist description<textarea name="description" maxlength="1000" rows="4" placeholder="Romantic Kenyan and Tanzanian R&B, soulful vocals and relaxed late-night songs."></textarea></label>'+
+   '<button type="submit" class="primary">Create playlist</button></form></section>'+
+  '<section class="panel"><h3>Planned playlists · '+records.length+'</h3>'+
+  (records.length?records.map(r=>'<div class="livy-item"><strong>'+html(r.name)+'</strong>'+phase(r.status)+
+    '<small>'+html(r.artist||'No theme assigned')+'</small>'+
+    '<label class="livy-scanner-description">Playlist description<textarea data-playlist-description="'+html(r.id)+'" rows="3" maxlength="1000" placeholder="Describe the mood, genre and countries.">'+html(r.description||'')+'</textarea></label>'+
+    '<div class="tools"><button data-save-playlist-description="'+html(r.id)+'" type="button">Save description</button>'+
+    '<button data-scan-playlist="'+html(r.id)+'" class="primary" type="button">Find matching songs</button>'+
+    '<button data-playlist-delete="'+html(r.id)+'" type="button">Remove</button></div></div>').join(''):empty('No playlist plans yet.'))+'</section>'+
+  (selected&&scanner?scanner.render(selected,db):'');
 }
 function renderAmbassadors(){
  const records=items('ambassadors');
@@ -63,7 +78,8 @@ function exportOperations(){
     ['Overview',[['LIVY operations report'],['Exported on',today()],['Registered tracks',catalogueTotal()],['Explicitly uploaded tracks',db.releases.filter(r=>r.uploadStatus==='uploaded').reduce((n,r)=>n+trackCount(r),0)],['Main artists',db.artists.filter(a=>a.role!=='collaborator').length]]],
     ['Recruitment',[['Name','Stage','Follow up','Notes'],...items('pipeline').map(x=>[x.name,x.stage,x.followUp||'',x.notes||''])]],
     ['Permissions',[['Artist or release','Status','Notes'],...items('rights').map(x=>[x.title,x.status,x.notes||''])]],
-    ['Playlist planning',[['Playlist','Artist','Status'],...items('playlists').map(x=>[x.name,x.artist||'',x.status])]],
+    ['Playlist planning',[['Playlist','Artist','Status','Description'],...items('playlists').map(x=>[x.name,x.artist||'',x.status,x.description||''])]],
+     ['Playlist shortlist',[['Playlist','Artist','Song','Apple track ID','Fit score'],...items('playlistShortlist').map(x=>[(items('playlists').find(p=>p.id===x.playlistId)||{}).name||'',x.artist||'',x.title||'',x.appleTrackId||'',x.score||''])]],
     ['Ambassadors',[['Name','Campus','Verified registrations'],...items('ambassadors').map(x=>[x.name,x.campus||'',x.signups||0])]],
     ['Release calendar',[['Date','Release','Artist'],...db.releases.filter(r=>r.releaseDate).map(r=>[r.releaseDate,r.title,artistName(r.artistId)])]]
   ];
@@ -87,9 +103,11 @@ function renderRoadmap(){
   ['Campus ambassador records','Available'],
   ['Mobile app navigation','Available on small screens'],
   ['Background device push notifications','Not yet implemented'],
-  ['Full generative AI assistant','Not connected'],
-  ['Team-specific secure permissions','Not yet implemented'],
-  ['Cross-platform verified stream counts','Requires authorised source data']
+  ['Gemini AI Vision and Voice','Installed; live connection depends on Supabase AI function and Gemini key'],
+  ['Secure team accounts and delegation','Not yet implemented; personal owner inbox works'],
+  ['Apple Music charts and metadata song discovery','Country charts depend on available official feed; no combined streams'],
+  ['Executive Operations Inbox and reporting','Available through Executive navigation'],
+  ['Camera, screen share and one-to-one AI meeting','Available in LIVY Head of Operations; not multi-party video calling']
  ];
  return '<section class="panel"><h3>Feature delivery status</h3><p class="muted">Software version and feature completion are different. These statuses describe what is present in the application code.</p>'+features.map(([name,status])=>'<div class="livy-item"><strong>'+html(name)+'</strong><small>'+html(status)+'</small></div>').join('')+'</section>';
 }
@@ -140,6 +158,54 @@ function renderOperations(){
        const id=button.dataset[(collection==='pipeline'?'pipeline':collection.slice(0,-1))+'Delete'];
        persistChange(d=>{d[collection]=(d[collection]||[]).filter(x=>x.id!==id)},'Removed '+collection,id);
      };
+   });
+ }
+ // Update the saved playlist brief, then scan public music metadata.
+ v.querySelectorAll('[data-save-playlist-description]').forEach(button=>button.onclick=()=>{
+   const id=button.dataset.savePlaylistDescription;
+   const field=[...v.querySelectorAll('[data-playlist-description]')]
+      .find(x=>x.dataset.playlistDescription===id);
+   if(!field)return;
+   const value=field.value.trim().slice(0,1000);
+   persistChange(d=>{
+     const p=(d.playlists||[]).find(x=>x.id===id);
+     if(p){p.description=value;p.updatedAt=stamp();}
+   },'Updated playlist description',id);
+ });
+ v.querySelectorAll('[data-scan-playlist]').forEach(button=>button.onclick=()=>{
+   if(window.LivyPlaylistScanner){
+     window.LivyPlaylistScanner.select(button.dataset.scanPlaylist);
+     renderOperations();
+   }
+ });
+ const scanner=window.LivyPlaylistScanner;
+ if(scanner&&selectedSection==='playlists'){
+   const close=v.querySelector('[data-close-playlist-scanner]');
+   if(close)close.onclick=()=>{scanner.select('');renderOperations()};
+   const go=v.querySelector('#livyPlaylistRun');
+   if(go)go.onclick=()=>{
+     const p=items('playlists').find(x=>x.id===scanner.getSelected());
+     if(p)void scanner.scan(p,db,()=>{if(page==='command'&&selectedSection==='playlists')renderOperations()});
+   };
+   v.querySelectorAll('[data-playlist-add-track]').forEach(button=>button.onclick=()=>{
+     const playlistId=scanner.getSelected(),p=items('playlists').find(x=>x.id===playlistId);
+     const track=p&&scanner.results(p).find(x=>x.id===button.dataset.playlistAddTrack);
+     if(!track)return;
+     persistChange(d=>{
+       d.playlistShortlist=Array.isArray(d.playlistShortlist)?d.playlistShortlist:[];
+       if(d.playlistShortlist.some(x=>x.playlistId===playlistId&&x.appleTrackId===track.id))return;
+       d.playlistShortlist.push({
+         id:uid(),playlistId,appleTrackId:String(track.id),appleArtistId:String(track.artistId),
+         title:String(track.title),artist:String(track.artist),date:String(track.date||''),
+         genre:String(track.genre||''),country:String(track.country||''),
+         url:String(track.url||''),score:String(track.score),source:'Apple iTunes catalogue',dateAdded:today()
+       });
+     },'Shortlisted playlist song',track.artist+' — '+track.title);
+   });
+   v.querySelectorAll('[data-playlist-remove-track]').forEach(button=>button.onclick=()=>{
+     const id=button.dataset.playlistRemoveTrack;
+     persistChange(d=>{d.playlistShortlist=(d.playlistShortlist||[]).filter(x=>x.id!==id)},
+       'Removed playlist shortlist song',id);
    });
  }
  const report=$('commandReport');
