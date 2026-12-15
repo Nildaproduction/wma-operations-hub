@@ -302,6 +302,27 @@ function profileLink(url) {
   }
 }
 
+async function resolveAppleMusicArtist(input) {
+  const text = String(input || '').trim();
+  const numericID = /^\d{4,}$/.test(text) ? text : officialArtistProfile('apple', text).id;
+  // Official public Apple lookup: verify that this is a real music artist ID
+  // instead of accepting arbitrary numbers as confirmed artist identities.
+  for (const country of ['KE','US']) {
+    const query = new URLSearchParams({id: numericID, country});
+    const response = await fetch('https://itunes.apple.com/lookup?' + query, {cache:'no-store'});
+    if (!response.ok) continue;
+    const data = await response.json();
+    const artist = (data.results || []).find(result =>
+      String(result.artistId || result.collectionArtistId || '') === numericID &&
+      (result.wrapperType === 'artist' || result.artistType === 'Artist' || result.artistName));
+    if (artist) {
+      const profileURL = String(artist.artistLinkUrl || artist.artistViewUrl || '');
+      const officialURL = profileURL && /^https:\/\//.test(profileURL) ? profileURL : '';
+      return {id:numericID, name:String(artist.artistName || ''), url:officialURL};
+    }
+  }
+  throw Error('No matching artist returned for this Apple Music ID. Check the ID or paste an official Apple Music artist link.');
+}
 function artistMatchMarkup(watch, platform) {
   const candidates = Array.isArray(watch[platform + '_candidates']) ? watch[platform + '_candidates'] : [];
   if (!candidates.length) {
@@ -327,12 +348,12 @@ function platformIdentity(watch, platform) {
       '<small>Saved profile'+(watch[platform+'_source']==='manually_confirmed'?' · manually confirmed':'')+'</small></div>'
     : artistMatchMarkup(watch, platform);
   return '<div>'+profile+
-    '<details><summary>'+(id?'Correct saved profile':'Enter verified official artist link')+'</summary>'+
-    '<label class="livy-radar-input">Official '+label+' artist URL'+
-    '<input data-profile-url="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'" type="url" inputmode="url" placeholder="'+
-    (platform==='spotify'?'https://open.spotify.com/artist/...':'https://music.apple.com/us/artist/...')+
+    '<details><summary>'+(id?'Correct saved profile':(platform==='apple'?'Enter Apple Music artist ID':'Optional: Spotify profile'))+'</summary>'+
+    '<label class="livy-radar-input">'+(platform==='apple'?'Apple Music artist ID or official artist link':'Optional Spotify artist link')+
+    '<input data-profile-url="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'" type="text" inputmode="'+(platform==='apple'?'text':'url')+'" placeholder="'+
+    (platform==='spotify'?'https://open.spotify.com/artist/...':'Numeric Apple ID, or https://music.apple.com/...')+
     '" autocomplete="off"></label>'+
-    '<button data-save-profile="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'">Confirm link &amp; save ID</button>'+
+    '<button data-save-profile="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'">'+(platform==='apple'?'Verify Apple ID and save':'Save optional Spotify ID')+'</button>'+
     '</details></div>';
 }
 function searchSpellingControls(watch) {
@@ -365,10 +386,13 @@ async function saveOfficialArtistLink(button) {
   const field = [...$('view').querySelectorAll('[data-profile-url]')].find(
     input => input.dataset.profileUrl === platform && input.dataset.watchId === id);
   if (!field) throw Error('Official artist profile URL is missing.');
-  const parsed = officialArtistProfile(platform, field.value);
+  const parsed = platform === 'apple'
+    ? await resolveAppleMusicArtist(field.value)
+    : officialArtistProfile(platform, field.value);
   const currentArtist = (radarCache.watchlist||[]).find(x=>String(x.catalogue_id)===id);
   if (!currentArtist) throw Error('Artist was not found. Reopen Release Radar.');
-  if (!confirm('Confirm that '+currentArtist.name+' is the artist shown on this official profile? The ID will be saved for future monitoring.')) return;
+  const shownName = parsed.name ? ' (' + parsed.name + ')' : '';
+  if (!confirm('Is '+currentArtist.name+' the same artist as this '+(platform==='apple'?'Apple Music':'Spotify')+' profile'+shownName+'? Save ID '+parsed.id+' for monitoring?')) return;
   radarCache = await saveRadar(current => ({
     watchlist: (current.watchlist||[]).map(watch => String(watch.catalogue_id)===id
       ? {...watch, [platform]:parsed.id, [platform+'_url']:parsed.url,
@@ -414,9 +438,12 @@ async function renderRadar(view) {
       return;
     }
     const watchRows = radar.watchlist.map(watch => {
-      return '<tr><td><strong>'+esc(watch.name)+'</strong>'+searchSpellingControls(watch)+'</td>'+
-        '<td>'+platformIdentity(watch,'apple')+'</td>'+
-        '<td>'+platformIdentity(watch,'spotify')+'</td></tr>';
+      const ready=Boolean(watch.apple);
+      return '<tr><td><strong>'+esc(watch.name)+'</strong><small style="display:block">'+
+        (ready?'Monitoring enabled with Apple Music ID':'Apple Music ID pending — select a match or enter ID')+
+        '</small>'+searchSpellingControls(watch)+'</td>'+
+        '<td>'+platformIdentity(watch,'apple')+
+        '<details><summary>Spotify (optional — not required)</summary>'+platformIdentity(watch,'spotify')+'</details></td></tr>';
     }).join('');
     const releases = [...radar.releases].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(release =>
       `<div class="panel"><strong>${esc(release.artist)} — ${esc(release.title)}</strong>` +
@@ -428,8 +455,8 @@ async function renderRadar(view) {
       `<div class="panel"><div class="tools"><h3>Monitored artists · ${radar.watchlist.length}</h3>` +
       `<button class="primary" id="discoverArtists">Discover catalogue artists</button>` +
       `<a href="https://github.com/Nildaproduction/wma-operations-hub/actions/workflows/radar.yml" target="_blank" rel="noopener noreferrer">Manual test email (GitHub Actions)</a></div>` +
-      `<p class="muted">Artist IDs come from official Apple Music/Spotify profiles. Search uses saved artist spelling and optional variants. Automatic Spotify searches require configured Spotify API credentials; you can also paste and confirm an official profile link. A missing ID is not a match.</p>` +
-      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><div class="scroll"><table><thead><tr><th>Catalogue artist</th><th>Apple Music</th><th>Spotify</th></tr></thead><tbody>${watchRows || `<tr><td colspan="3">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</td></tr>`}</tbody></table></div></div>` +
+      `<p class="muted">Apple Music only is enough to monitor an artist. Spotify ID is optional and does not affect Apple Music scanning. Find the artist using catalogue spellings or enter their Apple Music numeric artist ID for verification. An Apple Music ID is not a Spotify ID.</p>` +
+      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><div class="scroll"><table><thead><tr><th>Catalogue artist</th><th>Apple Music artist ID and monitoring</th></tr></thead><tbody>${watchRows || `<tr><td colspan="2">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</td></tr>`}</tbody></table></div></div>` +
       `<div class="panel"><h3>Platform connection errors</h3>${(radar.scan_errors || []).map(error => `<p>${esc(error)}</p>`).join('') || '<p class="muted">No reported platform errors.</p>'}</div>` +
       `<div><h3>Latest releases · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
     $('discoverArtists').onclick = event => discoverArtists(event.currentTarget);
