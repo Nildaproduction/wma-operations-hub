@@ -421,6 +421,179 @@ async function confirmCandidate(button) {
   renderRadar($('view'));
 }
 
+
+/* On-demand Apple Music discography viewer. Nothing is written to Supabase. */
+const discographyCache = new Map();
+const discographyTrackCache = new Map();
+function radarSavedReleases(watch) {
+  const name = normalized(watch.name);
+  const aliases = new Set(artistSpellings(watch).map(normalized));
+  aliases.add(name);
+  return (radarCache.releases || []).filter(item =>
+    String(item.catalogue_id || item.artistId || '') === String(watch.catalogue_id) ||
+    aliases.has(normalized(item.artist))
+  ).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+function safeAppleArtwork(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    if (parsed.protocol !== 'https:' ||
+      !(parsed.hostname === 'mzstatic.com' || parsed.hostname.endsWith('.mzstatic.com')))
+      return '';
+    return parsed.href;
+  } catch { return ''; }
+}
+function appleAlbumDisplay(record, artistID) {
+  const title = String(record.collectionName || '').trim();
+  const id = String(record.collectionId || '');
+  if (!title || !/^\d+$/.test(id) || String(record.artistId || '') !== String(artistID)) return '';
+  return {
+    id, title,
+    date: String(record.releaseDate || '').slice(0,10),
+    kind: String(record.collectionType || 'Release'),
+    tracks: Number(record.trackCount) || 0,
+    artwork: safeAppleArtwork(record.artworkUrl100),
+    url: record.collectionViewUrl || '',
+    storefront: record.storefront || 'KE',
+  };
+}
+async function appleLookup(query) {
+  const params = new URLSearchParams(query);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 14000);
+  try {
+    const response = await fetch('https://itunes.apple.com/lookup?' + params, {
+      cache: 'no-store', signal: controller.signal
+    });
+    if (!response.ok) throw Error('Apple Music returned HTTP ' + response.status);
+    const json = await response.json();
+    return Array.isArray(json.results) ? json.results : [];
+  } finally { clearTimeout(timeout); }
+}
+async function loadArtistDiscography(watch) {
+  const id = String(watch.apple || '');
+  if (!/^\d{4,}$/.test(id)) return {items: [], failures: ['Apple Music artist ID is not confirmed.']};
+  if (discographyCache.has(id)) return discographyCache.get(id);
+  const all = new Map();
+  const failures = [];
+  for (const country of ['KE', 'US']) {
+    try {
+      const rows = await appleLookup({id, entity:'album', country, limit:200});
+      for (const record of rows) {
+        const album = appleAlbumDisplay({...record,storefront:country}, id);
+        if (album && !all.has(album.id)) all.set(album.id, album);
+      }
+    } catch (error) {
+      failures.push(country + ' catalogue: ' + error.message);
+    }
+  }
+  const result = {
+    items:[...all.values()].sort((a,b)=>b.date.localeCompare(a.date)),
+    failures,
+    limited: all.size >= 200
+  };
+  if (failures.length < 2) discographyCache.set(id, result);
+  return result;
+}
+function discographyDetectedMarkup(watch) {
+  const releases = radarSavedReleases(watch);
+  return releases.length
+    ? '<details class="radar-detected-history"><summary>Previously detected in LIVY · '+
+      releases.length+' release'+(releases.length===1?'':'s')+'</summary>'+
+      '<div class="radar-discography-list">'+releases.map(r =>
+        '<div class="radar-release-row"><div class="radar-release-text"><strong>'+esc(r.title)+'</strong>'+
+        '<small>'+esc(r.date||'Date unknown')+' · '+esc(r.kind||'Release')+' · '+
+        esc((r.sources || [r.source]).filter(Boolean).join(', '))+'</small></div>'+
+        releaseLink(r.url)+'</div>'
+      ).join('')+'</div></details>'
+    : '';
+}
+function appleAlbumCard(album) {
+  const image=album.artwork
+    ? '<img src="'+esc(album.artwork)+'" alt="" width="54" height="54" loading="lazy">'
+    : '<span class="radar-art-placeholder" aria-hidden="true">♫</span>';
+  const link=profileLink(album.url);
+  return '<details class="radar-release-row" data-tracklist="'+esc(album.id)+'" data-storefront="'+esc(album.storefront)+'">'+
+    '<summary class="radar-release-toggle">'+image+
+    '<span class="radar-release-text"><strong>'+esc(album.title)+'</strong>'+
+    '<small>'+esc(album.date||'Date unknown')+' · '+esc(album.kind||'Release')+
+    (album.tracks?' · '+album.tracks+' tracks':'')+'</small></span>'+
+    '<span class="radar-chevron" aria-hidden="true">⌄</span></summary>'+
+    '<div class="radar-track-details"><div class="radar-track-results" data-track-results="'+esc(album.id)+'">Expand to view tracks</div>'+
+    '<div>'+link+'</div></div></details>';
+}
+function bindDiscographyTrackToggles(container) {
+  container.querySelectorAll('details[data-tracklist]').forEach(details => {
+    details.addEventListener('toggle', async () => {
+      if (!details.open) return;
+      const id=details.dataset.tracklist;
+      const spot=details.querySelector('[data-track-results]');
+      if (!spot) return;
+      if (discographyTrackCache.has(id)) {spot.innerHTML=discographyTrackCache.get(id);return;}
+      spot.textContent='Loading track list…';
+      try {
+        const rows=await appleLookup({id,entity:'song',country:details.dataset.storefront||'KE',limit:200});
+        const tracks=rows.filter(r=>r.wrapperType==='track'&&String(r.collectionId)===id&&r.trackName)
+          .sort((a,b)=>(Number(a.discNumber||1)-Number(b.discNumber||1))||
+             (Number(a.trackNumber||0)-Number(b.trackNumber||0)));
+        const markup=tracks.length
+          ? '<ol class="radar-track-list">'+tracks.map(track=>'<li>'+esc(track.trackName)+'</li>').join('')+'</ol>'
+          : '<p class="muted">Track list is unavailable in this storefront.</p>';
+        discographyTrackCache.set(id,markup);
+        if(details.open)spot.innerHTML=markup;
+      } catch(error) {
+        if(details.open)spot.textContent='Unable to load tracks: '+error.message;
+      }
+    });
+  });
+}
+async function displayArtistDiscography(details, watch) {
+  const target=details.querySelector('[data-artist-discography-content]');
+  if (!target || target.dataset.loaded === 'true') return;
+  target.textContent='Loading Apple Music catalogue…';
+  if (!watch.apple) {
+    target.innerHTML='<p class="muted">Confirm the Apple Music artist ID above to browse that artist’s catalogue.</p>'+
+      discographyDetectedMarkup(watch);
+    target.dataset.loaded='true';
+    return;
+  }
+  const result=await loadArtistDiscography(watch);
+  if (!details.open) return;
+  const note=result.limited
+    ? '<p class="muted">Apple Music results are limited; additional catalogue releases may exist.</p>':'';
+  const errors=result.failures.length
+    ? '<p class="muted">'+esc(result.failures.join(' · '))+'</p>':'';
+  target.innerHTML='<h4>Apple Music discography · '+result.items.length+' available releases</h4>'+
+    '<p class="muted">From Apple’s available KE and US catalogues (up to 200 results per storefront). Tap a release to view its tracks. This is not guaranteed to be a complete worldwide discography.</p>'+
+    (result.items.length
+      ? '<div class="radar-discography-list">'+result.items.map(appleAlbumCard).join('')+'</div>'
+      : '<p class="muted">No albums or singles were returned for this artist ID.</p>')+
+    note+errors+discographyDetectedMarkup(watch);
+  target.dataset.loaded='true';
+  bindDiscographyTrackToggles(target);
+}
+function radarArtistCard(watch) {
+  const history=radarSavedReleases(watch);
+  const appleReady=Boolean(watch.apple);
+  return '<details class="radar-artist-card" data-artist-card="'+esc(watch.catalogue_id)+'">'+
+    '<summary class="radar-artist-summary">'+
+      '<span class="radar-artist-avatar" aria-hidden="true">♫</span>'+
+      '<span class="radar-artist-title"><strong>'+esc(watch.name)+'</strong>'+
+        '<small>'+(appleReady?'Apple Music ID · '+esc(watch.apple):'Apple Music ID pending')+
+        ' · '+history.length+' stored detections</small></span>'+
+      '<span class="radar-chevron" aria-hidden="true">⌄</span>'+
+    '</summary>'+
+    '<div class="radar-artist-body">'+
+      '<div class="radar-identity-grid">'+
+        '<section class="radar-identity-section"><h4>Apple Music</h4>'+platformIdentity(watch,'apple')+'</section>'+
+        '<section class="radar-identity-section"><h4>Additional search spellings</h4>'+searchSpellingControls(watch)+
+          '<details><summary>Spotify (optional)</summary>'+platformIdentity(watch,'spotify')+'</details>'+
+        '</section>'+
+      '</div>'+
+      '<div class="radar-discography" data-artist-discography-content="'+esc(watch.catalogue_id)+'">Tap to view discography</div>'+
+    '</div></details>';
+}
+
 async function renderRadar(view) {
   const currentPage = page;
   view.innerHTML = '<h2>Release Radar</h2><p>Loading private records…</p>';
@@ -437,14 +610,7 @@ async function renderRadar(view) {
         `<p>Detected platform releases: ${radar.releases.length}</p></div>`;
       return;
     }
-    const watchRows = radar.watchlist.map(watch => {
-      const ready=Boolean(watch.apple);
-      return '<tr><td><strong>'+esc(watch.name)+'</strong><small style="display:block">'+
-        (ready?'Monitoring enabled with Apple Music ID':'Apple Music ID pending — select a match or enter ID')+
-        '</small>'+searchSpellingControls(watch)+'</td>'+
-        '<td>'+platformIdentity(watch,'apple')+
-        '<details><summary>Spotify (optional — not required)</summary>'+platformIdentity(watch,'spotify')+'</details></td></tr>';
-    }).join('');
+    const artistCards=radar.watchlist.map(radarArtistCard).join('');
     const releases = [...radar.releases].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(release =>
       `<div class="panel"><strong>${esc(release.artist)} — ${esc(release.title)}</strong>` +
       `<p>${esc(release.kind || 'Release')} · ${esc(release.date)} · ${esc((release.sources || [release.source]).filter(Boolean).join(', '))}</p>` +
@@ -456,10 +622,20 @@ async function renderRadar(view) {
       `<button class="primary" id="discoverArtists">Discover catalogue artists</button>` +
       `<a href="https://github.com/Nildaproduction/wma-operations-hub/actions/workflows/radar.yml" target="_blank" rel="noopener noreferrer">Manual test email (GitHub Actions)</a></div>` +
       `<p class="muted">Apple Music only is enough to monitor an artist. Spotify ID is optional and does not affect Apple Music scanning. Find the artist using catalogue spellings or enter their Apple Music numeric artist ID for verification. An Apple Music ID is not a Spotify ID.</p>` +
-      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><div class="scroll"><table><thead><tr><th>Catalogue artist</th><th>Apple Music artist ID and monitoring</th></tr></thead><tbody>${watchRows || `<tr><td colspan="2">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</td></tr>`}</tbody></table></div></div>` +
+      `<p id="discoveryError" role="status">${esc(discoveryError)}</p><p class="muted">Tap an artist card to expand their music catalogue; tap again to collapse it.</p><div class="radar-artist-list">${artistCards || '<p class="muted">Add artists to the catalogue, then select Discover catalogue artists.</p>'}</div></div>` +
       `<div class="panel"><h3>Platform connection errors</h3>${(radar.scan_errors || []).map(error => `<p>${esc(error)}</p>`).join('') || '<p class="muted">No reported platform errors.</p>'}</div>` +
       `<div><h3>Latest releases · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
     $('discoverArtists').onclick = event => discoverArtists(event.currentTarget);
+    view.querySelectorAll('[data-artist-card]').forEach(details => {
+      details.addEventListener('toggle', () => {
+        if (!details.open) return;
+        const watch=radar.watchlist.find(item=>String(item.catalogue_id)===String(details.dataset.artistCard));
+        if (watch) displayArtistDiscography(details,watch).catch(error => {
+          const area=details.querySelector('[data-artist-discography-content]');
+          if (area && details.open) area.textContent='Discography unavailable: '+error.message;
+        });
+      });
+    });
     view.querySelectorAll('[data-confirm-platform]').forEach(button => {
       button.onclick = async () => {
         try { await confirmCandidate(button); } catch (error) { alert(error.message); }
