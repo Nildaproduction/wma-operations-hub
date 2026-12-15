@@ -7,7 +7,12 @@ const normalized = value => String(value || '').toLocaleLowerCase().replace(/[^a
 
 async function loadRadar() {
   await refresh();
-  let rows = await request(radarPath());
+  let rows;
+  try {
+    rows = await request(radarPath());
+  } catch (error) {
+    throw Error('Radar database read failed: ' + error.message);
+  }
   if (!rows.length) {
     await request('/rest/v1/livy_radar?on_conflict=user_id', {
       method: 'POST',
