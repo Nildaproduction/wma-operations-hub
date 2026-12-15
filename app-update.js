@@ -1,7 +1,8 @@
-/* LIVY application updates — intentionally independent of the private catalogue. */
+/* LIVY application updates; isolated from the private catalogue.
+   Background checks remain silent unless a newer published version exists. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '5.3.0';
+  const CURRENT_VERSION = '5.3.1';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -11,20 +12,16 @@
   const versionLabel = document.getElementById('livyCurrentVersion');
   if (!banner || !message || !button || !dismiss) return;
   if (versionLabel) versionLabel.textContent = 'LIVY ' + CURRENT_VERSION;
-  // Display an accurate update centre each time LIVY opens.
-  banner.hidden = false;
-  button.hidden = false;
-  button.textContent = 'Check now';
-  message.textContent = 'LIVY ' + CURRENT_VERSION + ' · Checking for updates…';
-  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') {
-    message.textContent = 'Update checking is available in the HTTPS app.';
-    button.hidden = true;
-    return;
-  }
 
+  // The banner is exclusively an available-update notification, not a
+  // persistent update centre or a place for "up to date"/offline messages.
+  banner.hidden = true;
   let targetVersion = '';
+  let dismissedVersion = '';
   let applying = false;
+  let checking = false;
   let registration = null;
+
   const compare = (a, b) => {
     const x = String(a).split('.').map(v => parseInt(v, 10) || 0);
     const y = String(b).split('.').map(v => parseInt(v, 10) || 0);
@@ -33,86 +30,101 @@
     }
     return 0;
   };
-  const show = (text) => {
+  const setBanner = text => {
+    if (!targetVersion) return;
     banner.hidden = false;
     message.textContent = text;
   };
   const isSafe = () => {
-    // These are application-scope bindings, defined in index.html.
-    // Do not reload with unsynced edits or while a sync is in progress.
+    // Existing application-scope bindings in index.html. Prevent reloads
+    // during catalogue edits or Supabase synchronisation conflicts.
     try { return typeof dirty === 'undefined' || (!dirty && !busy && !conflict); }
     catch { return false; }
   };
-  const checkForUpdates = async () => {
-    if (applying) return;
-    if (!navigator.onLine) {
-      show('LIVY ' + CURRENT_VERSION + ' · Offline. Update checks resume when connected.');
-      button.textContent = 'Check now';
-      return;
+  const checkForUpdates = async ({ manual = false } = {}) => {
+    if (applying) return { status: 'installing', message: 'Installing LIVY update…' };
+    if (checking) return { status: 'checking', message: 'Checking for updates…' };
+
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:') {
+      banner.hidden = true;
+      return { status: 'unsupported', message: 'Update checks require the secure HTTPS application.' };
     }
+    if (!navigator.onLine) {
+      banner.hidden = true;
+      return { status: 'offline', message: 'You are offline. Connect to the internet and try again.' };
+    }
+    checking = true;
     try {
       const response = await fetch(VERSION_URL + '?check=' + Date.now(), {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache' }
       });
-      if (!response.ok) return;
+      if (!response.ok) throw Error('HTTP ' + response.status);
       const data = await response.json();
       const latest = String(data.version || '');
-      if (!/^\d+\.\d+\.\d+$/.test(latest)) return;
+      if (!/^\d+\.\d+\.\d+$/.test(latest)) throw Error('Invalid version information');
       if (compare(latest, CURRENT_VERSION) > 0) {
+        if (targetVersion !== latest) dismissedVersion = '';
         targetVersion = latest;
-        show('Update available · LIVY ' + latest + ' is ready to install.');
-        button.textContent = 'Install update';
-      } else {
-        targetVersion = '';
-        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date with published software. See Operations → Feature status for planned features.');
-        button.textContent = 'Check now';
+        if (manual || dismissedVersion !== latest) {
+          button.hidden = false;
+          button.disabled = false;
+          button.textContent = 'Install update';
+          setBanner('Update available · LIVY ' + latest + ' is ready to install.');
+        }
+        return { status: 'available', version: latest,
+          message: 'LIVY ' + latest + ' is available. Select Install update in the notification.' };
       }
+      // Installed version is current. Never turn the update notification
+      // into an "up to date" banner.
+      targetVersion = '';
+      banner.hidden = true;
+      return { status: 'up-to-date', version: CURRENT_VERSION,
+        message: 'LIVY ' + CURRENT_VERSION + ' is up to date.' };
     } catch (error) {
-      // Offline and transient checks are nonfatal; catalogue work continues.
-      show('Unable to check updates. Tap Check now to retry.');
-      button.textContent = 'Check now';
+      // Network/server errors are shown only where a manual check was made.
+      // Do not interrupt login or catalogue operations.
+      banner.hidden = true;
       console.info('LIVY update check unavailable', error.message);
+      return { status: 'error', message: 'Unable to check for updates (' + error.message + '). Try again.' };
+    } finally {
+      checking = false;
     }
   };
 
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
     if (applying) location.reload();
   });
 
   const apply = async () => {
-    if (applying) return;
+    if (applying || !targetVersion) return;
     if (!isSafe()) {
-      show('You have unsynced changes. Select Sync now and wait for "Synced" before updating.');
+      setBanner('You have unsynced changes. Select Sync now and wait for "Synced" before updating.');
       return;
     }
     applying = true;
     button.disabled = true;
     button.textContent = 'Updating…';
-    show('Preparing LIVY ' + (targetVersion || 'update') + '…');
+    setBanner('Preparing LIVY ' + targetVersion + '…');
     try {
       registration = registration || await navigator.serviceWorker.getRegistration('./');
-      if (!registration) {
-        registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
-      }
+      if (!registration) registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await registration.update();
       const waiting = registration.waiting;
       if (waiting) {
         waiting.postMessage({ type: 'LIVY_SKIP_WAITING' });
         return; // controllerchange reloads after activation
       }
-      // The old v6 worker may have activated automatically. Refresh after the
-      // explicit user action only; never update while edits are unsaved.
       if (navigator.serviceWorker.controller) {
         location.reload();
       } else {
-        show('Update prepared. Close and reopen LIVY to complete installation.');
+        setBanner('Update prepared. Close and reopen LIVY to complete installation.');
         applying = false;
         button.disabled = false;
         button.textContent = 'Install update';
       }
     } catch (error) {
-      show('Update could not be installed. Check your connection and retry.');
+      setBanner('Update could not be installed. Check your connection and retry.');
       console.error('LIVY update failure', error);
       applying = false;
       button.disabled = false;
@@ -120,18 +132,25 @@
     }
   };
 
-  dismiss.addEventListener('click', () => { banner.hidden = true; });
+  dismiss.addEventListener('click', () => {
+    dismissedVersion = targetVersion;
+    banner.hidden = true;
+  });
   button.addEventListener('click', () => {
     if (targetVersion) apply();
-    else checkForUpdates();
   });
-  window.addEventListener('focus', checkForUpdates);
+
+  // Manual update checks are available inside More → Updates / Operations → Updates.
+  window.LivyUpdates = {
+    check: () => checkForUpdates({ manual: true }),
+    version: CURRENT_VERSION
+  };
+  window.addEventListener('focus', () => { void checkForUpdates(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkForUpdates();
+    if (document.visibilityState === 'visible') void checkForUpdates();
   });
-  window.addEventListener('online', checkForUpdates);
-  // Check on launch and hourly while the app is open.
-  checkForUpdates();
-  navigator.serviceWorker.ready.then(r => { registration = r; }).catch(() => {});
-  setInterval(checkForUpdates, 60 * 60 * 1000);
+  window.addEventListener('online', () => { void checkForUpdates(); });
+  void checkForUpdates();
+  navigator.serviceWorker?.ready.then(r => { registration = r; }).catch(() => {});
+  setInterval(() => { void checkForUpdates(); }, 60 * 60 * 1000);
 })();

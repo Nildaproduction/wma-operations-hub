@@ -52,6 +52,8 @@ jobs:
         run: node tests/test_legacy_catalogue.js
       - name: Test app update manifest integrity
         run: node tests/test_app_update.js
+      - name: Test quiet update notifications and manual update checks
+        run: node tests/test_quiet_update_notifications.js
       - name: Verify operations workspace integration
         run: node tests/test_operations_integration.js
       - name: Verify deployed asset cache generation

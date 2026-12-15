@@ -6,7 +6,7 @@ const css=fs.readFileSync('livy-glass.css','utf8');
 const index=fs.readFileSync('index.html','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
-assert.equal(version.version,'5.3.0');
+assert.equal(version.version,'5.3.1');
 assert.match(index,/<link rel="stylesheet" href="\.\/livy-glass\.css">/);
 assert.match(sw,/livy-glass\.css/);
 assert.match(css,/backdrop-filter:blur/);
