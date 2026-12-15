@@ -58,3 +58,33 @@ The test uses a mocked authenticated Supabase user and mocked Gemini response; i
 - Image inputs: https://ai.google.dev/gemini-api/docs/image-understanding
 - Supabase Edge Functions authentication: https://supabase.com/docs/guides/functions/auth
 - Supabase function secrets: https://supabase.com/docs/guides/functions/secrets
+
+
+## AI Meeting Room extension (development branch)
+
+- The **Start AI Meeting** button inside LIVY opens an on-device camera/screen meeting room.
+- **Camera:** explicitly activate with browser permission (\`getUserMedia\`); camera preview stays local.
+- **Screen:** explicitly activate via \`getDisplayMedia\` using a browser picker. The user may stop sharing at any time.
+- **AI vision Q&A:** the user chooses **Shared screen frame**, **Camera frame**, or **Text only**, then presses **Ask LIVY**. The app sends exactly one selected still frame and the question through the authenticated Supabase \`livy-ai\` Edge Function. It does **not** silently stream or record either source.
+- **Voice:** browser speech recognition for one user utterance; the answer is spoken using browser speech synthesis. English and French are supported as language settings. This is **push-to-talk browser speech**, not full-duplex Gemini Live native audio.
+- **Meeting notes:** an in-memory text transcript for the current meeting may be downloaded as a TXT file. It is discarded when the meeting ends. No audio/video recording, database persistence, multi-user invitations or scheduled automated analysis.
+- **Stop** ends camera/screen tracks, speech recognition and speech synthesis. On page exit, media tracks are also stopped.
+- **Backend meeting mode:** \`{mode:"meeting", question:"...", image:{mimeType:"image/jpeg",base64:"..."}}\`; requires upgrading the already-deployed WMA Supabase function to the code from this branch **only when the user authorises the backend revision**.
+- **Security and privacy:** camera/screen frames and images are untrusted; no claim of identity or inferred personal traits. Do not display or send confidential records to Gemini on the free tier. Browser camera/screen permission is mandatory, and share options may differ by OS/browser. Using this feature can consume Gemini API quota.
+- **Human participants in meeting:** not yet supported; would require a separate WebRTC/conferencing provider, invitation controls, consent and likely additional operational costs. A future Gemini Live integration could add low-latency native audio/video using ephemeral credentials and a compatible model, after verifying limits and terms.
+
+The existing deployed Supabase \`livy-ai\` v1 function handles \`chat\` and \`vision\`; it does not yet handle \`meeting\` mode. The frontend stays unmerged until the user authorises a release. When approved, update the backend function first, test it using the authenticated app, then merge the frontend PR.
+
+### Meeting-specific automated test
+
+\`\`\`bash
+node tests/test_livy_meeting_room.js
+node tests/test_gemini_vision_voice.js
+\`\`\`
+
+Both rely on mocks, not a live Google model call.
+
+Browser references:
+- https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+- https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia
+- https://ai.google.dev/gemini-api/docs/live-api
