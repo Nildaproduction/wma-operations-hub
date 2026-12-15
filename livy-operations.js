@@ -98,12 +98,9 @@ function renderOperations(){
  const radar=$('syncRadarArtists');
  if(radar)radar.onclick=syncRadarNow;
 }
-async function syncRadarNow(){
- const button=$('syncRadarArtists'),feedback=$('radarSyncFeedback');
- if(!session||typeof saveRadar!=='function'){feedback.textContent='Release Radar is not ready. Reopen the Radar section.';return;}
- button.disabled=true;feedback.textContent='Synchronising artist list…';
- try {
-   const artists=catalogueEvidence();
+async function syncRadarCatalogue(){
+ if(!session||typeof saveRadar!=='function')throw Error('Release Radar is not ready.');
+ const artists=catalogueEvidence();
    const saved=await saveRadar(current=>{
      const previous=current.watchlist||[];
      const byId=new Map(previous.filter(x=>x.catalogue_id).map(x=>[String(x.catalogue_id),x]));
@@ -116,10 +113,30 @@ async function syncRadarNow(){
      list.push(...previous.filter(x=>!x.catalogue_id||!ids.has(String(x.catalogue_id))));
      return {watchlist:list};
    });
-   feedback.textContent='Synchronised '+saved.watchlist.length+' artists to Radar. Profile identification runs during scheduled scans.';
+   return saved.watchlist.length;
+}
+async function syncRadarNow(){
+ const button=$('syncRadarArtists'),feedback=$('radarSyncFeedback');
+ button.disabled=true;feedback.textContent='Synchronising artist list…';
+ try{
+   const count=await syncRadarCatalogue();
+   feedback.textContent='Synchronised '+count+' artists. Profile identification runs during scheduled scans.';
  }catch(error){feedback.textContent='Radar sync unavailable: '+error.message}
  finally{button.disabled=false}
 }
+let lastRadarDigest='';
+const previousSync=sync;
+sync=async function(...args){
+ const result=await previousSync(...args);
+ if(session&&!dirty&&!conflict&&typeof saveRadar==='function'){
+   const digest=JSON.stringify(db.artists.map(a=>[a.id,a.name,a.genre,a.role]));
+   if(digest!==lastRadarDigest){
+     lastRadarDigest=digest;
+     try{await syncRadarCatalogue()}catch(error){lastRadarDigest='';console.info('Catalogue-to-radar sync deferred:',error.message)}
+   }
+ }
+ return result;
+};
 function navButton(dest,label,iconName){
  return '<button type="button" data-mobile-destination="'+dest+'" aria-label="'+label+'" class="'+(page===dest?'active':'')+'"><span aria-hidden="true">'+iconName+'</span><small>'+label+'</small></button>';
 }
