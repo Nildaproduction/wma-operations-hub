@@ -65,7 +65,7 @@
         button.textContent = 'Install update';
       } else {
         targetVersion = '';
-        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date.');
+        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date with published software. See Operations → Feature status for planned features.');
         button.textContent = 'Check now';
       }
     } catch (error) {
