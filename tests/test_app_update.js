@@ -16,4 +16,7 @@ assert.match(update,/LIVY_SKIP_WAITING/);
 assert.match(worker,/LIVY_SKIP_WAITING/);
 assert.doesNotMatch(worker,/then\(\(\) => self\.skipWaiting\(\)\)/);
 for(const asset of ['index.html','app-update.js','radar-ui.js','manifest.json','version.json','icon-192.png','icon-512.png'])assert.ok(worker.includes(asset),asset + ' must be cached');
+assert.match(update,/You are up to date/);
+assert.match(update,/banner.hidden = false/);
+assert.match(update,/Check now/);
 console.log('LIVY in-app updater structural checks passed');
