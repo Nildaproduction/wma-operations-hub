@@ -25,5 +25,6 @@ assert.throws(()=>a.officialArtistProfile('spotify','https://phishing.example/ar
 assert.throws(()=>a.officialArtistProfile('apple','https://music.apple.com/us/search?term=unknown'),/official/);
 assert.match(source,/Candidate ID:/);
 assert.match(source,/Search spellings/);
-assert.match(source,/Apple Music ID:/);
+assert.match(source,/function platformIdentity/);
+assert.match(source,/Candidate ID:/);
 console.log('Spelling-based Radar identity and official artist ID UI checks passed');
