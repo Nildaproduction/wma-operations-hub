@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('index.html','utf8');
+const schemas = html.match(/^const schemas=.*$/m)?.[0];
+const validate = html.match(/^function validate\(d\).*$/m)?.[0];
+assert.ok(schemas && validate, 'catalogue validator and schema must exist');
+const context = vm.createContext({});
+vm.runInContext("const types=['artists','releases','songs','tasks'];"+schemas+validate+"this.check=validate;",context);
+const main = {id:'a1',name:'Existing Artist',dateAdded:'2026-12-01',status:'live'};
+const legacy = {id:'r1',artistId:'a1',title:'Legacy Single',type:'single',status:'live',dateAdded:'2026-12-01'};
+const record = (release) => ({artists:[main],releases:[release],songs:[],tasks:[],activity:[]});
+assert.doesNotThrow(()=>context.check(record(legacy)),'existing releases without uploadStatus must load');
+assert.doesNotThrow(()=>context.check(record({...legacy,trackCount:1,uploadStatus:'not uploaded'})));
+assert.doesNotThrow(()=>context.check(record({...legacy,trackCount:1,uploadStatus:'uploaded',uploadDate:'2026-12-12'})));
+assert.throws(()=>context.check(record({...legacy,uploadStatus:'published magically'})),/Invalid WMA upload status/);
+assert.throws(()=>context.check(record({...legacy,trackCount:0})),/Invalid release track count|Invalid Tracks in release/);
+console.log('LIVY legacy catalogue validation: 5 tests passed');
