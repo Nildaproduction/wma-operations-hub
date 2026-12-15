@@ -129,5 +129,23 @@ const request=(body,token='Bearer token',origin=base)=>new Request('https://exam
  r=await apiHandler(request({mode:'chat',question:'Authenticated using named key'}));
  assert.equal(r.status,200);
  assert.equal(calls[beforeNamed].opts.headers.apikey,'sb_publishable_test');
+ // Regression: charts must still work when Gemini key is absent from Edge secrets.
+ delete fakeEnv.GEMINI_API_KEY;
+ const noKeyCalls=calls.length;
+ r=await apiHandler(request({mode:'charts',country:'ke'}));
+ assert.equal(r.status,200,'Apple country charts must not need Gemini credentials');
+ assert.equal((await r.json()).results.length,2);
+ assert.equal(calls.length,noKeyCalls+2,'charts should only fetch user auth and Apple RSS');
+ r=await apiHandler(request({mode:'chat',question:'Test missing API key'}));
+ assert.equal(r.status,503,'AI chat should clearly identify missing Gemini secret');
+ const missingKey=await r.json();
+ assert.match(missingKey.error,/GEMINI_API_KEY/);
+ assert.deepEqual(JSON.parse(JSON.stringify(missingKey.missing)),['GEMINI_API_KEY']);
+ assert.ok(!JSON.stringify(missingKey).includes('private-test-only'));
+ // Missing Supabase public key should be diagnosed without mentioning Gemini first.
+ delete fakeEnv.SUPABASE_PUBLISHABLE_KEYS;
+ r=await apiHandler(request({mode:'charts',country:'ke'}));
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/SUPABASE_PUBLISHABLE_KEYS/);
  console.log('Gemini Vision & Voice integration: frontend, auth, origin protection, chat, image extraction, validation, no frontend secret passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

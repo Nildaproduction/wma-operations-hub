@@ -79,9 +79,19 @@ Deno.serve(async (req) => {
     } catch { /* Use legacy fallback below. */ }
   }
   if (!pubKey) pubKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!supabaseUrl || !pubKey || !geminiKey) {
-    return response(origin, { error: "LIVY AI has not been configured by the administrator." }, 503);
+  // Apple Music charts use Apple's public RSS feed, not Gemini. Do not block charts
+  // merely because an AI key has not yet been configured.
+  const geminiKey = (Deno.env.get("GEMINI_API_KEY") || "").trim();
+  const missingBase = [
+    ...(!supabaseUrl ? ["SUPABASE_URL"] : []),
+    ...(!pubKey ? ["SUPABASE_PUBLISHABLE_KEYS or SUPABASE_ANON_KEY"] : []),
+  ];
+  if (missingBase.length) {
+    return response(origin, {
+      error: "Supabase Edge Function configuration is incomplete: " +
+        missingBase.join(", ") + ". Check the WMA project settings.",
+      missing: missingBase,
+    }, 503);
   }
   try {
     const auth = await fetch(supabaseUrl + "/auth/v1/user", {
@@ -99,6 +109,17 @@ Deno.serve(async (req) => {
     const payload = JSON.parse(raw);
     const mode = ["vision", "chat", "meeting", "charts"].includes(payload?.mode) ? payload.mode : "";
     if (!mode) return response(origin, { error: "Choose an AI mode." }, 400);
+
+    // Verify the Gemini secret only for modes that actually call Google AI.
+    // Never reveal the key or include it in logs/client-side diagnostics.
+    if (mode !== "charts" && !geminiKey) {
+      return response(origin, {
+        error: "Missing GEMINI_API_KEY in WMA Supabase Edge Function Secrets. " +
+          "Open the WMA project, add the secret with that exact name, and save it. " +
+          "Apple Music charts do not require this key.",
+        missing: ["GEMINI_API_KEY"],
+      }, 503);
+    }
 
     if (mode === "charts") {
       // Apple Music Marketing Tools public country feed; no invented charts or stream counts.
