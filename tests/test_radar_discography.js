@@ -56,6 +56,7 @@ vm.runInContext(source+'\nthis.api={fetchArtistDiscography,fetchDiscographyTrack
  assert.match(artist,/livy-radar-artist/);
  assert.match(artist,/Tap to browse releases/);
  assert.match(api.discographyReleaseMarkup(catalogue.releases[0]),/livy-radar-release/);
+ assert.match(api.discographyReleaseMarkup(catalogue.releases[0]),/Open release/);
  assert.match(source,/details.addEventListener\('toggle'/);
  assert.match(index,/href="\.\/livy-glass\.css"/);
  assert.match(worker,/livy-glass\.css/);
