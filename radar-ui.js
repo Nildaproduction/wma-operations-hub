@@ -3,7 +3,19 @@
 let radarCache = { watchlist: [], releases: [], scan_errors: [] };
 let discoveryError = '';
 const radarPath = () => `/rest/v1/livy_radar?user_id=eq.${encodeURIComponent(session.user.id)}`;
-const normalized = value => String(value || '').toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const normalized = value => String(value || '').normalize('NFKD').toLocaleLowerCase()
+  .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function artistSpellings(artist) {
+  const aliases = artist.search_spellings || artist.aliases || '';
+  const names = [artist.name, ...(Array.isArray(aliases) ? aliases : String(aliases).split(/[,;|\n]+/))];
+  const seen = new Set();
+  return names.map(name => String(name || '').trim()).filter(name => {
+    const key = normalized(name);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 5);
+}
 
 async function loadRadar() {
   await refresh();
@@ -71,6 +83,7 @@ function catalogueEvidence() {
     return {
       catalogue_id: artist.id,
       name: artist.name,
+      search_spellings: artist.search_spellings || artist.aliases || '',
       genre: artist.genre || '',
       albums: artistReleases.map(release => release.title),
       songs: songs.map(song => song.title),
@@ -79,47 +92,95 @@ function catalogueEvidence() {
   });
 }
 
-function candidateScore(artist, candidate) {
-  const name = normalized(artist.name);
-  const match = normalized(candidate.artistName);
-  if (!name || !match) return 0;
-  let score = name === match ? 0.78 : Math.min(0.7, name.length / Math.max(name.length, match.length));
-  if (candidate.evidence?.some(value => [...artist.albums, ...artist.songs].some(x => normalized(x) === normalized(value)))) score += 0.22;
-  return Math.min(1, score);
+function candidateMatchInfo(artist, candidate) {
+  const match = normalized(candidate.name || candidate.artistName);
+  const exact = artistSpellings(artist).some(spelling => normalized(spelling) === match);
+  const known = new Set([...(artist.albums || []), ...(artist.songs || [])].map(normalized).filter(Boolean));
+  const evidence = (candidate.evidence || []).some(value => known.has(normalized(value)));
+  const similarity = artistSpellings(artist).reduce((max, spelling) => {
+    const name = normalized(spelling);
+    if (!name || !match) return max;
+    return Math.max(max, name === match ? 1 : 0);
+  }, 0);
+  return {exact_spelling: exact, catalogue_evidence: evidence, similarity};
 }
-
+function candidateScore(artist, candidate) {
+  const flags = candidateMatchInfo(artist, candidate);
+  // Never equate spelling similarity alone with a confirmed identity.
+  if (flags.exact_spelling) return flags.catalogue_evidence ? 1 : 0.78;
+  return flags.catalogue_evidence ? 0.22 : 0;
+}
 async function appleCandidates(artist) {
-  const query = async (term, entity) => {
-    const params = new URLSearchParams({ term, entity, limit: '25', country: 'KE' });
-    const response = await fetch(`https://itunes.apple.com/search?${params}`);
-    if (!response.ok) throw Error(`Apple Music search returned HTTP ${response.status}`);
+  const query = async (term, entity, country) => {
+    const params = new URLSearchParams({ term, entity, limit: '25', country });
+    const response = await fetch('https://itunes.apple.com/search?' + params);
+    if (!response.ok) throw Error('Apple Music search returned HTTP ' + response.status);
     return (await response.json()).results || [];
   };
   const candidates = new Map();
-  for (const item of await query(artist.name, 'musicArtist')) {
-    if (!item.artistId) continue;
-    candidates.set(String(item.artistId), {
-      id: String(item.artistId), name: item.artistName, url: item.artistViewUrl, evidence: []
-    });
-  }
-  for (const title of [...artist.albums, ...artist.songs].slice(0, 3)) {
-    for (const item of await query(`${artist.name} ${title}`, 'song')) {
-      if (!item.artistId) continue;
-      const id = String(item.artistId);
-      if (!candidates.has(id)) candidates.set(id, {
-        id, name: item.artistName, url: item.artistViewUrl, evidence: []
-      });
-      candidates.get(id).evidence.push(item.collectionName, item.trackName);
+  const spellings = artistSpellings(artist).slice(0, 3);
+  for (const country of ['KE', 'US']) {
+    for (const spelling of spellings) {
+      for (const item of await query(spelling, 'musicArtist', country)) {
+        if (!item.artistId) continue;
+        const id = String(item.artistId);
+        if (!candidates.has(id)) candidates.set(id, {
+          id, name: item.artistName || '', url: item.artistViewUrl || '', evidence: []
+        });
+      }
     }
+    for (const title of [...artist.albums, ...artist.songs].slice(0, 3)) {
+      for (const spelling of spellings.slice(0, 2)) {
+        for (const item of await query(spelling + ' ' + title, 'song', country)) {
+          if (!item.artistId) continue;
+          const id = String(item.artistId);
+          if (!candidates.has(id)) candidates.set(id, {
+            id, name: item.artistName || '', url: item.artistViewUrl || '', evidence: []
+          });
+          candidates.get(id).evidence.push(item.collectionName || '', item.trackName || '');
+        }
+      }
+    }
+    const ranked = [...candidates.values()].map(item => ({
+      ...item, ...candidateMatchInfo(artist, item), score: candidateScore(artist, item)
+    })).sort((x,y) => y.score - x.score).slice(0,5);
+    if (bestCandidate(ranked)) return ranked;
   }
-  return [...candidates.values()].map(item => ({ ...item, score: candidateScore(artist, item) }))
-    .sort((a, b) => b.score - a.score).slice(0, 5);
+  return [...candidates.values()].map(item => ({
+    ...item, ...candidateMatchInfo(artist, item), score: candidateScore(artist, item)
+  })).sort((x,y) => y.score - x.score).slice(0,5);
 }
-
 function bestCandidate(candidates) {
-  if (!candidates.length || candidates[0].score < 0.9) return null;
-  if (candidates[1] && candidates[0].score - candidates[1].score < 0.08) return null;
-  return candidates[0];
+  if (!candidates.length) return null;
+  const first = candidates[0];
+  if (!first.exact_spelling || !first.catalogue_evidence || first.score < 0.9) return null;
+  if (candidates[1] && first.score - candidates[1].score < 0.08) return null;
+  return first;
+}
+function officialArtistProfile(platform, text) {
+  let url;
+  try { url = new URL(String(text || '').trim()); }
+  catch { throw Error('Paste an official artist profile URL, not a search URL or artist name.'); }
+  if (url.protocol !== 'https:') throw Error('Use a secure official profile link.');
+  const pieces = url.pathname.split('/').filter(Boolean);
+  if (platform === 'spotify') {
+    const i = pieces.indexOf('artist');
+    const id = i >= 0 ? pieces[i+1] : '';
+    if (url.hostname !== 'open.spotify.com' || !/^[A-Za-z0-9]{22}$/.test(id || '')) {
+      throw Error('Use an official https://open.spotify.com/artist/… profile link.');
+    }
+    return {id, url:'https://open.spotify.com/artist/'+id};
+  }
+  if (platform === 'apple') {
+    const i = pieces.indexOf('artist');
+    const last = pieces[pieces.length-1] || '';
+    const id = last.startsWith('id') ? last.slice(2) : last;
+    if (!['music.apple.com','itunes.apple.com'].includes(url.hostname) || i < 0 || !/^[0-9]{4,}$/.test(id)) {
+      throw Error('Use an official https://music.apple.com/…/artist/… profile link.');
+    }
+    return {id, url:url.origin+url.pathname};
+  }
+  throw Error('Unknown platform.');
 }
 
 async function discoverArtists(button) {
@@ -137,6 +198,7 @@ async function discoverArtists(button) {
       return {
         ...(previousArtist || {}),
         ...artist,
+        search_spellings: previousArtist?.search_spellings || artist.search_spellings || '',
         baseline_at: previousArtist?.baseline_at || new Date().toISOString().slice(0, 10),
         baseline_pending: previousArtist?.baseline_pending ?? !previousArtist
       };
@@ -148,7 +210,7 @@ async function discoverArtists(button) {
       const watch = watchlist.find(item => String(item.catalogue_id) === String(artist.catalogue_id));
       if (!watch.apple) {
         try {
-          const candidates = await appleCandidates(artist);
+          const candidates = await appleCandidates({ ...artist, search_spellings: watch.search_spellings });
           const match = bestCandidate(candidates);
           if (match) {
             watch.apple = match.id;
@@ -181,6 +243,7 @@ async function discoverArtists(button) {
           ...current,
           catalogue_id: artist.catalogue_id,
           name: artist.name,
+          search_spellings: current.search_spellings || discovery.search_spellings || artist.search_spellings || '',
           genre: artist.genre,
           albums: artist.albums,
           songs: artist.songs,
