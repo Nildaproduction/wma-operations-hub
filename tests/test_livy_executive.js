@@ -29,7 +29,7 @@ assert.match(edge,/rss\.applemarketingtools\.com/);
 assert.match(edge,/COUNTRIES = new Set/);
 assert.match(edge,/Apple Marketing Tools RSS/);
 assert.match(edge,/\/auth\/v1\/user/);
-const view={innerHTML:''}, nav={querySelector:()=>null,insertAdjacentHTML:()=>{}};
+const view={innerHTML:'',querySelectorAll:()=>[]}, nav={querySelector:()=>null,insertAdjacentHTML:()=>{}};
 const els={view,nav};
 let committed=null,dialogOpen=false;
 const ctx={
