@@ -51,3 +51,5 @@ jobs:
         run: node tests/test_legacy_catalogue.js
       - name: Test app update manifest integrity
         run: node tests/test_app_update.js
+      - name: Verify operations workspace integration
+        run: node tests/test_operations_integration.js
