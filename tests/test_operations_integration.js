@@ -20,6 +20,6 @@ assert.match(moduleCode, /function exportOperations\(/);
 assert.match(moduleCode, /d\[collection\]\.push/);
 assert.match(moduleCode, /commit\(d\)/);
 assert.match(worker,/livy-operations\.js/);
-assert.match(worker,/wma-cloud-v14/);
+assert.match(worker,/wma-cloud-v15/);
 assert.doesNotMatch(moduleCode,/fetch\(['"]https?:\/\//);
 console.log('LIVY 5.1 operations integration structural checks passed');
