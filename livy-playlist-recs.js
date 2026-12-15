@@ -21,6 +21,7 @@ const artworkUrl=x=>{
 };
 function artistSeed(db){
  const rows=state.mode==='kenya'?STARTERS.KE.map(name=>({name,country:'KE'})):
+   state.mode==='tanzania'?STARTERS.TZ.map(name=>({name,country:'TZ'})):
    [...STARTERS.KE.map(name=>({name,country:'KE'})),...STARTERS.TZ.map(name=>({name,country:'TZ'}))];
  // Only add existing local artists when their country is explicitly recorded.
  const known=new Set(rows.map(x=>normalize(x.name)));
@@ -29,7 +30,7 @@ function artistSeed(db){
    const country=raw==='kenya'?'KE':raw==='tanzania'?'TZ':null;
    const genre=normalize(artist.genre);
    if(!country||!genre||!/(r b|soul|afro|bongo)/.test(genre))continue;
-   if(state.mode==='kenya'&&country!=='KE')continue;
+   if((state.mode==='kenya'&&country!=='KE')||(state.mode==='tanzania'&&country!=='TZ'))continue;
    if(!known.has(normalize(artist.name))&&artist.name){
      rows.push({name:artist.name,country});known.add(normalize(artist.name));
    }
@@ -161,6 +162,7 @@ function summary(db){
    '<div class="tools"><label>Playlist focus<select data-rec-mode>'+
    '<option value="city"'+(state.mode==='city'?' selected':'')+'>RnB City · Kenya + Tanzania</option>'+
    '<option value="kenya"'+(state.mode==='kenya'?' selected':'')+'>RnB Kenya · Kenya only</option>'+
+   '<option value="tanzania"'+(state.mode==='tanzania'?' selected':'')+'>RnB Tanzania · Tanzania only</option>'+
    '</select></label><button class="primary" id="playlistRecSearch"'+(state.working?' disabled':'')+'>'+
    (state.working?'Checking artist metadata…':'Find verified recommendations')+'</button>'+
    '<button type="button" id="playlistRecReset"'+(state.working?' disabled':'')+'>Reset results</button></div>'+
