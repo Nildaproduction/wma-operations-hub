@@ -69,7 +69,16 @@ Deno.serve(async (req) => {
   const token = req.headers.get("authorization") || "";
   if (!/^Bearer [A-Za-z0-9._-]+$/.test(token)) return response(origin, { error: "Sign in to LIVY first." }, 401);
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const pubKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
+  // Modern Supabase projects expose named publishable keys as a JSON map.
+  // Fall back to the legacy anon key only for older project configurations.
+  let pubKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
+  if (!pubKey) {
+    try {
+      const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+      pubKey = typeof keys.default === "string" ? keys.default : "";
+    } catch { /* Use legacy fallback below. */ }
+  }
+  if (!pubKey) pubKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (!supabaseUrl || !pubKey || !geminiKey) {
     return response(origin, { error: "LIVY AI has not been configured by the administrator." }, 503);
