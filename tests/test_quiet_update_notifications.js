@@ -65,7 +65,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  await flush();
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,false,'new published update opens banner');
  assert.equal(updateAvailable.elements.livyUpdateButton.textContent,'Install update');
- assert.match(updateAvailable.elements.livyUpdateMessage.textContent,/5\.4\.0/);
+ assert.match(updateAvailable.elements.livyUpdateMessage.textContent,/5\.6\.0/);
  updateAvailable.elements.livyUpdateDismiss.click();
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,true,'dismiss hides notification');
  updateAvailable.events.focus();
