@@ -61,11 +61,11 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.match(current.message,/up to date/);
  assert.equal(same.elements.livyUpdateBanner.hidden,true,'manual check never opens up-to-date banner');
 
- const updateAvailable=makeRuntime('5.6.0');
+ const updateAvailable=makeRuntime('5.7.0');
  await flush();
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,false,'new published update opens banner');
  assert.equal(updateAvailable.elements.livyUpdateButton.textContent,'Install update');
- assert.match(updateAvailable.elements.livyUpdateMessage.textContent,/5\.6\.0/);
+ assert.match(updateAvailable.elements.livyUpdateMessage.textContent,/5\.7\.0/);
  updateAvailable.elements.livyUpdateDismiss.click();
  assert.equal(updateAvailable.elements.livyUpdateBanner.hidden,true,'dismiss hides notification');
  updateAvailable.events.focus();
@@ -97,7 +97,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(offlineResult.status,'offline');
  assert.equal(offline.elements.livyUpdateBanner.hidden,true);
 
- const unsynced=makeRuntime('5.6.0');
+ const unsynced=makeRuntime('5.7.0');
  await flush();
  unsynced.ctx.dirty=true;
  unsynced.ctx.busy=false;
