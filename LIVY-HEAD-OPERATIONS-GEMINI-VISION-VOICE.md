@@ -1,6 +1,6 @@
 # LIVY Head of Operations — Gemini Vision + Voice (first integration)
 
-**Status:** Code prepared on a development branch only. **Not deployed to the live app or Supabase**. The app can display the interface once the branch is deliberately released, but Gemini requests will fail clearly until the secure function and key are configured.
+**Status:** The original Vision/Voice release was merged into live LIVY 5.6. The newer camera/screen AI Meeting Room is prepared on a separate **unmerged LIVY 5.7 draft branch**. The deployed Supabase function still needs the new meeting-mode update. The app can display the interface once the branch is deliberately released, but Gemini requests will fail clearly until the secure function and key are configured.
 
 ## Features in this iteration
 
