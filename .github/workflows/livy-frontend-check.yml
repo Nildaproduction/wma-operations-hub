@@ -42,3 +42,5 @@ jobs:
           for file in /tmp/livy-inline-*.js radar-ui.js; do node --check "$file"; done
       - name: Run existing radar tests
         run: python3 -m unittest discover -s tests -v
+      - name: Test legacy catalogue compatibility
+        run: node tests/test_legacy_catalogue.js
