@@ -5,6 +5,7 @@ const vm=require('node:vm');
 const index=fs.readFileSync('index.html','utf8');
 const worker=fs.readFileSync('sw.js','utf8');
 const radar=fs.readFileSync('radar-ui.js','utf8');
+const pages=fs.readFileSync('.github/workflows/pages.yml','utf8');
 
 assert.match(index,/e\.status=r\.status/,'API failures retain the exact HTTP status');
 assert.match(index,/console\.error\('LIVY API request failed'/,'API failures are visible in browser diagnostics');
@@ -15,6 +16,8 @@ for(const asset of ['./index.html','./radar-ui.js','./livy-operations.js','./liv
 }
 assert.match(radar,/Apple Music returned HTTP /,'Apple Music failures expose their exact status');
 assert.match(radar,/Apple Music artist ID is not confirmed/,'missing Apple artist IDs have a clear message');
+assert.match(pages,/actions\/configure-pages@v5/,'GitHub Pages deployment is configured explicitly');
+assert.match(pages,/actions\/deploy-pages@v4/,'GitHub Pages deployment uses the official deployment action');
 
 const h={get:name=>name.toLowerCase()==='content-type'?'application/json':''};
 const context={
