@@ -381,7 +381,7 @@ render=function(){
  const mobile=$('livyMobileNav');
  if(mobile){
   const home=mobile.querySelector('[data-mobile-destination="dashboard"]');
-  if(home){home.dataset.mobileDestination='executive';home.classList.toggle('active',executive);home.querySelector('small').textContent='Executive';}
+  if(home){home.dataset.mobileDestination='executive';home.classList.toggle('active',executive||page==='dashboard');home.querySelector('small').textContent='Executive';}
  }
  const more=$('livyMoreMenu');
  if(more&&!more.querySelector('[data-mobile-destination="executive"]')){
@@ -393,5 +393,7 @@ render=function(){
   if(target)target.insertAdjacentHTML('afterbegin','<div class="ex-home-shortcut"><strong>Head of Operations</strong><span>Inbox · Team-ready operations · Partnerships · Finance · Music intelligence</span><button data-action="nav" data-type="executive" class="primary">Open Executive Command Centre</button></div>');
  }
 };
+// The Executive workspace is the default signed-in landing view; legacy Dashboard remains accessible.
+if(page==='dashboard')page='executive';
 window.LivyExecutive={getModules:()=>nav.map(x=>x[0]),progressFor,render:()=>renderExecutive()};
 })();
