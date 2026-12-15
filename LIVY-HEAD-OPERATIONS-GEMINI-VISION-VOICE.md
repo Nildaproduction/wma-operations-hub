@@ -15,14 +15,15 @@
 ## Activation checklist (only after explicit deployment approval)
 
 1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), choosing an eligible **free-tier** project and confirming quota and billing settings.
-2. In Supabase, open the WMA project associated with the current LIVY URL and configure **Edge Function secrets**:
-   - `GEMINI_API_KEY` — the private Gemini API key, **never commit it to GitHub or paste it into the browser**.
-   - `SUPABASE_PUBLISHABLE_KEY` — current project's public publishable key if the automatically supplied `SUPABASE_ANON_KEY` is not accepted by its Auth API.
-   - Supabase normally provides `SUPABASE_URL` and `SUPABASE_ANON_KEY` automatically.
+2. The connected WMA Supabase project is **wma-operations-hub** (`gzmngvikyglzczxzyxwx`), which was verified ACTIVE_HEALTHY on 15 Dec 2026; it contains `wma_workspace` and `livy_radar`, both with RLS enabled. Its Edge Function list was empty at that time. Do not touch the other connected Supabase projects.
+   - Configure `GEMINI_API_KEY` in [WMA Supabase Edge Function Secrets](https://supabase.com/dashboard/project/gzmngvikyglzczxzyxwx/functions/secrets).
+   - **Never paste the Gemini key into chat or commit it to GitHub.**
+   - Supabase normally supplies `SUPABASE_URL` and the named publishable keys via `SUPABASE_PUBLISHABLE_KEYS`. The backend supports the legacy `SUPABASE_ANON_KEY` as a fallback. No second public key needs to be manually added when the defaults exist.
+   - The connector in this environment does not expose a secrets-writing action. Set the Gemini key inside the Supabase dashboard yourself.
 3. Deploy from the repository root using Supabase CLI (requires Supabase access and a project link):
    ```bash
    supabase login
-   supabase link --project-ref YOUR_SUPABASE_PROJECT_REF
+   supabase link --project-ref gzmngvikyglzczxzyxwx
    supabase secrets set GEMINI_API_KEY=YOUR_PRIVATE_KEY
    supabase functions deploy livy-ai
    ```
