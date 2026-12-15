@@ -1,5 +1,5 @@
 {
-  "version": "5.5.0",
-  "release": "LIVY 5.5 — Authorised Audio & Cover Asset Desk",
-  "notes": "Apple Music discography track actions for authorised audio files or delivery links and rights-cleared 3000 × 3000 cover exports. Apple streaming audio is not downloadable."
+  "version": "5.6.0",
+  "release": "LIVY 5.6 — Head of Operations: Gemini Vision & Voice",
+  "notes": "Gemini chat, screenshot metadata drafts, review-before-save catalogue import and browser voice. Requires separately deployed secure Supabase Edge Function and private Gemini key."
 }
