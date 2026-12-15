@@ -13,6 +13,8 @@ const record = (release) => ({artists:[main],releases:[release],songs:[],tasks:[
 assert.doesNotThrow(()=>context.check(record(legacy)),'existing releases without uploadStatus must load');
 assert.doesNotThrow(()=>context.check(record({...legacy,trackCount:1,uploadStatus:'not uploaded'})));
 assert.doesNotThrow(()=>context.check(record({...legacy,trackCount:1,uploadStatus:'uploaded',uploadDate:'2026-12-12'})));
-assert.throws(()=>context.check(record({...legacy,uploadStatus:'published magically'})),/Invalid WMA upload status/);
+assert.doesNotThrow(()=>context.check(record({...legacy,uploadStatus:'published magically'})),'unknown legacy status must remain readable');
+assert.doesNotThrow(()=>context.check(record({...legacy,uploadStatus:'pending'})),'older enum values must not block login');
+assert.doesNotThrow(()=>context.check(record({...legacy,uploadStatus:'live'})),'older app values must not block login');
 assert.throws(()=>context.check(record({...legacy,trackCount:0})),/Invalid release track count|Invalid Tracks in release/);
-console.log('LIVY legacy catalogue validation: 5 tests passed');
+console.log('LIVY legacy catalogue validation: 7 tests passed');
