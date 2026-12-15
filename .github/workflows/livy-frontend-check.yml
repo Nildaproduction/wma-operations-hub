@@ -4,6 +4,7 @@ on:
     paths:
       - 'index.html'
       - 'radar-ui.js'
+      - 'livy-media-assets.js'
       - 'livy-glass.css'
       - 'app-update.js'
       - 'livy-operations.js'
@@ -44,7 +45,7 @@ jobs:
           PY
       - name: Check JavaScript syntax
         run: |
-          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js app-update.js sw.js; do node --check "$file"; done
+          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js livy-media-assets.js app-update.js sw.js; do node --check "$file"; done
           node -e "const v=require('./version.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(v.version))process.exit(1)"
       - name: Run existing radar tests
         run: python3 -m unittest discover -s tests -v
@@ -64,3 +65,5 @@ jobs:
         run: node tests/test_radar_identity_ui.js
       - name: Test expandable Apple artist discography
         run: node tests/test_artist_discography.js
+      - name: Test authorised media and cover exports
+        run: node tests/test_authorized_media_assets.js

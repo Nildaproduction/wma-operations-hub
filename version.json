@@ -1,5 +1,5 @@
 {
-  "version": "5.3.1",
-  "release": "LIVY 5.3.1 — Quiet Update Notifications",
-  "notes": "Only show update notifications when a newer version is available. Manually check from More > Updates or Operations > Updates."
+  "version": "5.5.0",
+  "release": "LIVY 5.5 — Authorised Audio & Cover Asset Desk",
+  "notes": "Apple Music discography track actions for authorised audio files or delivery links and rights-cleared 3000 × 3000 cover exports. Apple streaming audio is not downloadable."
 }

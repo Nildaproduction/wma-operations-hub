@@ -520,9 +520,32 @@ function appleAlbumCard(album) {
     (album.tracks?' · '+album.tracks+' tracks':'')+'</small></span>'+
     '<span class="radar-chevron" aria-hidden="true">⌄</span></summary>'+
     '<div class="radar-track-details"><div class="radar-track-results" data-track-results="'+esc(album.id)+'">Expand to view tracks</div>'+
-    '<div>'+link+'</div></div></details>';
+    '<div class="radar-asset-tools"><button type="button" data-media-cover data-media-album="'+esc(album.title)+'" data-media-artwork="'+esc(album.artwork||'')+'">Export authorised 3000 × 3000 cover</button>'+link+'</div></div></details>';
 }
 function bindDiscographyTrackToggles(container) {
+  container.addEventListener('click',event=>{
+    const trigger=event.target.closest('[data-media-track],[data-media-cover]');
+    if(!trigger||!container.contains(trigger))return;
+    const media=window.LivyMediaAssets;
+    if(!media){alert('Media Desk is unavailable. Reload LIVY and try again.');return;}
+    if(trigger.hasAttribute('data-media-track')){
+      media.open({
+        title:trigger.dataset.mediaTitle,
+        artist:trigger.dataset.mediaArtist,
+        album:trigger.dataset.mediaAlbum,
+        trackId:trigger.dataset.mediaTrack,
+        source:'Apple Music catalogue metadata'
+      });
+    }else{
+      const artistCard=trigger.closest('.radar-artist-card');
+      media.open({
+        album:trigger.dataset.mediaAlbum,
+        artist:artistCard?.querySelector('.radar-artist-title strong')?.textContent||'Artist',
+        artwork:trigger.dataset.mediaArtwork||'',
+        source:'Apple Music catalogue metadata'
+      });
+    }
+  });
   container.querySelectorAll('details[data-tracklist]').forEach(details => {
     details.addEventListener('toggle', async () => {
       if (!details.open) return;
@@ -537,7 +560,15 @@ function bindDiscographyTrackToggles(container) {
           .sort((a,b)=>(Number(a.discNumber||1)-Number(b.discNumber||1))||
              (Number(a.trackNumber||0)-Number(b.trackNumber||0)));
         const markup=tracks.length
-          ? '<ol class="radar-track-list">'+tracks.map(track=>'<li>'+esc(track.trackName)+'</li>').join('')+'</ol>'
+          ? '<ol class="radar-track-list">'+tracks.map(track=>
+            '<li><div class="radar-track-asset"><span>'+esc(track.trackName)+'</span>'+
+            '<button type="button" data-media-track="'+esc(track.trackId||'')+
+            '" data-media-title="'+esc(track.trackName)+
+            '" data-media-artist="'+esc(track.artistName||'Artist')+
+            '" data-media-album="'+esc(track.collectionName||'Release')+
+            '">Get authorised audio</button>'+
+            profileLink(track.trackViewUrl)+
+            '</div></li>').join('')+'</ol>'
           : '<p class="muted">Track list is unavailable in this storefront.</p>';
         discographyTrackCache.set(id,markup);
         if(details.open)spot.innerHTML=markup;
@@ -564,7 +595,7 @@ async function displayArtistDiscography(details, watch) {
   const errors=result.failures.length
     ? '<p class="muted">'+esc(result.failures.join(' · '))+'</p>':'';
   target.innerHTML='<h4>Apple Music discography · '+result.items.length+' available releases</h4>'+
-    '<p class="muted">From Apple’s available KE and US catalogues (up to 200 results per storefront). Tap a release to view its tracks. This is not guaranteed to be a complete worldwide discography.</p>'+
+    '<p class="muted">From Apple’s available KE and US catalogues (up to 200 results per storefront). Tap a release to view its tracks, open the authorised-audio workspace, or prepare a rights-cleared 3000 × 3000 cover. Apple Music does not supply full downloadable audio masters. This is not guaranteed to be a complete worldwide discography.</p>'+
     (result.items.length
       ? '<div class="radar-discography-list">'+result.items.map(appleAlbumCard).join('')+'</div>'
       : '<p class="muted">No albums or singles were returned for this artist ID.</p>')+
