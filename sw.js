@@ -1,1 +1,27 @@
-const C='wma-cloud-v6';self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./radar-ui.js','./manifest.json','./icon-192.png','./icon-512.png'])).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('wma-cloud-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});
+/* LIVY PWA worker. Increment CACHE_VERSION with each public release. */
+const CACHE_VERSION = 'wma-cloud-v8';
+const ASSETS = ['./', './index.html', './app-update.js', './radar-ui.js', './manifest.json', './version.json', './icon-192.png', './icon-512.png'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_VERSION).then(cache => cache.addAll(ASSETS)));
+  // Updates remain waiting until the user presses Install update.
+});
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'LIVY_SKIP_WAITING') self.skipWaiting();
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(names => Promise.all(
+    names.filter(name => name.startsWith('wma-cloud-') && name !== CACHE_VERSION)
+      .map(name => caches.delete(name))
+  )).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  // Version checks must not be served from an old cache.
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(event.request, {cache: 'no-store'}));
+    return;
+  }
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request, {ignoreSearch:true})));
+});
