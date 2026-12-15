@@ -303,13 +303,79 @@ function profileLink(url) {
 }
 
 function artistMatchMarkup(watch, platform) {
-  const candidates = watch[`${platform}_candidates`] || [];
-  if (!candidates.length) return '<span class="muted">No unresolved candidates</span>';
+  const candidates = Array.isArray(watch[platform + '_candidates']) ? watch[platform + '_candidates'] : [];
+  if (!candidates.length) {
+    return '<span class="muted">ID not identified yet. '+(platform==='spotify'
+      ? 'Spotify API credentials are required for automatic Spotify discovery.'
+      : 'Use Discover Artists to search Apple Music.')+'</span>';
+  }
   return candidates.map(candidate =>
-    `<div class="tools"><span>${esc(candidate.name)} · confidence ${Math.round(candidate.score * 100)}%</span>` +
-    `${profileLink(candidate.url)}` +
-    `<button data-confirm-platform="${platform}" data-watch-id="${esc(watch.catalogue_id)}" data-candidate-id="${esc(candidate.id)}">Confirm</button></div>`
+    '<div class="livy-radar-candidate"><strong>'+esc(candidate.name||'Artist')+'</strong>' +
+    '<div><small>Candidate ID: <code>'+esc(candidate.id)+'</code> · matching score '+Math.round((Number(candidate.score)||0)*100)+'%</small></div>' +
+    '<div><small>'+(candidate.exact_spelling?'Exact spelling':'Spelling differs') +
+    ' · '+(candidate.catalogue_evidence?'catalogue track/release match':'no matching catalogue tracks verified')+'</small></div>' +
+    profileLink(candidate.url) +
+    '<button data-confirm-platform="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'" data-candidate-id="'+esc(candidate.id)+'">Confirm this artist</button></div>'
   ).join('');
+}
+function platformIdentity(watch, platform) {
+  const id = watch[platform];
+  const label = platform === 'apple' ? 'Apple Music' : 'Spotify';
+  const profile = id
+    ? '<div class="livy-radar-identity"><strong>'+label+' ID: <code>'+esc(id)+'</code></strong>'+
+      (profileLink(watch[platform+'_url']))+
+      '<small>Saved profile'+(watch[platform+'_source']==='manually_confirmed'?' · manually confirmed':'')+'</small></div>'
+    : artistMatchMarkup(watch, platform);
+  return '<div>'+profile+
+    '<details><summary>'+(id?'Correct saved profile':'Enter verified official artist link')+'</summary>'+
+    '<label class="livy-radar-input">Official '+label+' artist URL'+
+    '<input data-profile-url="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'" type="url" inputmode="url" placeholder="'+
+    (platform==='spotify'?'https://open.spotify.com/artist/...':'https://music.apple.com/us/artist/...')+
+    '" autocomplete="off"></label>'+
+    '<button data-save-profile="'+platform+'" data-watch-id="'+esc(watch.catalogue_id)+'">Confirm link &amp; save ID</button>'+
+    '</details></div>';
+}
+function searchSpellingControls(watch) {
+  const variants = Array.isArray(watch.search_spellings)
+    ? watch.search_spellings.join(', ') : String(watch.search_spellings || '');
+  return '<details><summary>Search spellings</summary>'+
+    '<label class="livy-radar-input">Alternative spellings or stage names (comma-separated)'+
+    '<input data-search-spellings="'+esc(watch.catalogue_id)+'" value="'+esc(variants)+
+    '" maxlength="250" placeholder="e.g. Tiki Ziki, Tiki ziki"></label>'+
+    '<button data-save-spellings="'+esc(watch.catalogue_id)+'">Save search spellings</button>'+
+    '<small>Exact spellings are tried first; ambiguous identities must be confirmed.</small></details>';
+}
+async function saveSearchSpellings(button) {
+  const id = String(button.dataset.saveSpellings);
+  const field = [...$('view').querySelectorAll('[data-search-spellings]')]
+    .find(input => input.dataset.searchSpellings === id);
+  if (!field) throw Error('Artist spelling field is not available.');
+  const variants = field.value.trim().slice(0,250);
+  radarCache = await saveRadar(current => ({
+    watchlist: (current.watchlist||[]).map(watch => String(watch.catalogue_id) === id
+      ? { ...watch, search_spellings: variants, apple_candidates:[], spotify_candidates:[] }
+      : watch)
+  }));
+  discoveryError = 'Spelling saved. Select Discover catalogue artists to look up new profile candidates.';
+  renderRadar($('view'));
+}
+async function saveOfficialArtistLink(button) {
+  const platform = button.dataset.saveProfile;
+  const id = String(button.dataset.watchId);
+  const field = [...$('view').querySelectorAll('[data-profile-url]')].find(
+    input => input.dataset.profileUrl === platform && input.dataset.watchId === id);
+  if (!field) throw Error('Official artist profile URL is missing.');
+  const parsed = officialArtistProfile(platform, field.value);
+  const currentArtist = (radarCache.watchlist||[]).find(x=>String(x.catalogue_id)===id);
+  if (!currentArtist) throw Error('Artist was not found. Reopen Release Radar.');
+  if (!confirm('Confirm that '+currentArtist.name+' is the artist shown on this official profile? The ID will be saved for future monitoring.')) return;
+  radarCache = await saveRadar(current => ({
+    watchlist: (current.watchlist||[]).map(watch => String(watch.catalogue_id)===id
+      ? {...watch, [platform]:parsed.id, [platform+'_url']:parsed.url,
+        [platform+'_source']:'manually_confirmed', [platform+'_candidates']:[]}
+      : watch)
+  }));
+  renderRadar($('view'));
 }
 
 async function confirmCandidate(button) {
@@ -348,9 +414,9 @@ async function renderRadar(view) {
       return;
     }
     const watchRows = radar.watchlist.map(watch => {
-      const appleProfile = watch.apple_url ? releaseLink(watch.apple_url) : '';
-      return `<tr><td>${esc(watch.name)}</td><td>${watch.apple ? `Confirmed · ${esc(watch.apple)} ${appleProfile}` : artistMatchMarkup(watch, 'apple')}</td>` +
-        `<td>${watch.spotify ? `Confirmed · ${esc(watch.spotify)} ${watch.spotify_url ? releaseLink(watch.spotify_url) : ''}` : artistMatchMarkup(watch, 'spotify')}</td></tr>`;
+      return '<tr><td><strong>'+esc(watch.name)+'</strong>'+searchSpellingControls(watch)+'</td>'+
+        '<td>'+platformIdentity(watch,'apple')+'</td>'+
+        '<td>'+platformIdentity(watch,'spotify')+'</td></tr>';
     }).join('');
     const releases = [...radar.releases].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(release =>
       `<div class="panel"><strong>${esc(release.artist)} — ${esc(release.title)}</strong>` +
@@ -362,7 +428,7 @@ async function renderRadar(view) {
       `<div class="panel"><div class="tools"><h3>Monitored artists · ${radar.watchlist.length}</h3>` +
       `<button class="primary" id="discoverArtists">Discover catalogue artists</button>` +
       `<a href="https://github.com/Nildaproduction/wma-operations-hub/actions/workflows/radar.yml" target="_blank" rel="noopener noreferrer">Manual test email (GitHub Actions)</a></div>` +
-      `<p class="muted">Spotify monitoring uses GitHub Secrets when available; Apple Music monitoring continues without Spotify credentials.</p>` +
+      `<p class="muted">Artist IDs come from official Apple Music/Spotify profiles. Search uses saved artist spelling and optional variants. Automatic Spotify searches require configured Spotify API credentials; you can also paste and confirm an official profile link. A missing ID is not a match.</p>` +
       `<p id="discoveryError" role="status">${esc(discoveryError)}</p><div class="scroll"><table><thead><tr><th>Catalogue artist</th><th>Apple Music</th><th>Spotify</th></tr></thead><tbody>${watchRows || `<tr><td colspan="3">${db.artists.length ? 'No monitoring entries yet. Select Discover catalogue artists.' : 'Add artists to the catalogue to start monitoring.'}</td></tr>`}</tbody></table></div></div>` +
       `<div class="panel"><h3>Platform connection errors</h3>${(radar.scan_errors || []).map(error => `<p>${esc(error)}</p>`).join('') || '<p class="muted">No reported platform errors.</p>'}</div>` +
       `<div><h3>Latest releases · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
@@ -370,6 +436,16 @@ async function renderRadar(view) {
     view.querySelectorAll('[data-confirm-platform]').forEach(button => {
       button.onclick = async () => {
         try { await confirmCandidate(button); } catch (error) { alert(error.message); }
+      };
+    });
+    view.querySelectorAll('[data-save-spellings]').forEach(button => {
+      button.onclick = async () => {
+        try { await saveSearchSpellings(button); } catch (error) { alert(error.message); }
+      };
+    });
+    view.querySelectorAll('[data-save-profile]').forEach(button => {
+      button.onclick = async () => {
+        try { await saveOfficialArtistLink(button); } catch (error) { alert(error.message); }
       };
     });
     view.querySelectorAll('[data-release-status]').forEach(select => {
