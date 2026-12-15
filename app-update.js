@@ -1,7 +1,7 @@
 /* LIVY application updates — intentionally independent of the private catalogue. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '5.0.1';
+  const CURRENT_VERSION = '5.0.2';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -11,7 +11,16 @@
   const versionLabel = document.getElementById('livyCurrentVersion');
   if (!banner || !message || !button || !dismiss) return;
   if (versionLabel) versionLabel.textContent = 'LIVY ' + CURRENT_VERSION;
-  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  // Display an accurate update centre each time LIVY opens.
+  banner.hidden = false;
+  button.hidden = false;
+  button.textContent = 'Check now';
+  message.textContent = 'LIVY ' + CURRENT_VERSION + ' · Checking for updates…';
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') {
+    message.textContent = 'Update checking is available in the HTTPS app.';
+    button.hidden = true;
+    return;
+  }
 
   let targetVersion = '';
   let applying = false;
@@ -35,7 +44,12 @@
     catch { return false; }
   };
   const checkForUpdates = async () => {
-    if (applying || !navigator.onLine) return;
+    if (applying) return;
+    if (!navigator.onLine) {
+      show('LIVY ' + CURRENT_VERSION + ' · Offline. Update checks resume when connected.');
+      button.textContent = 'Check now';
+      return;
+    }
     try {
       const response = await fetch(VERSION_URL + '?check=' + Date.now(), {
         cache: 'no-store',
@@ -47,11 +61,17 @@
       if (!/^\d+\.\d+\.\d+$/.test(latest)) return;
       if (compare(latest, CURRENT_VERSION) > 0) {
         targetVersion = latest;
-        show('LIVY ' + latest + ' is available.');
-        button.hidden = false;
+        show('Update available · LIVY ' + latest + ' is ready to install.');
+        button.textContent = 'Install update';
+      } else {
+        targetVersion = '';
+        show('LIVY ' + CURRENT_VERSION + ' installed · You are up to date.');
+        button.textContent = 'Check now';
       }
     } catch (error) {
       // Offline and transient checks are nonfatal; catalogue work continues.
+      show('Unable to check updates. Tap Check now to retry.');
+      button.textContent = 'Check now';
       console.info('LIVY update check unavailable', error.message);
     }
   };
@@ -101,14 +121,17 @@
   };
 
   dismiss.addEventListener('click', () => { banner.hidden = true; });
-  button.addEventListener('click', apply);
+  button.addEventListener('click', () => {
+    if (targetVersion) apply();
+    else checkForUpdates();
+  });
   window.addEventListener('focus', checkForUpdates);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdates();
   });
   window.addEventListener('online', checkForUpdates);
   // Check on launch and hourly while the app is open.
-  navigator.serviceWorker.ready.then(r => { registration = r; checkForUpdates(); })
-    .catch(() => {});
+  checkForUpdates();
+  navigator.serviceWorker.ready.then(r => { registration = r; }).catch(() => {});
   setInterval(checkForUpdates, 60 * 60 * 1000);
 })();
