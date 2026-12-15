@@ -1,0 +1,5 @@
+# Manual authenticated user verification runs in the function.
+# The public endpoint is not anonymous: it verifies the Supabase session via /auth/v1/user.
+# Use the GitHub Pages domain in the Edge Function CORS allowlist.
+[functions.livy-ai]
+verify_jwt = false

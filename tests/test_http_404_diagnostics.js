@@ -10,8 +10,8 @@ const pages=fs.readFileSync('.github/workflows/pages.yml','utf8');
 assert.match(index,/e\.status=r\.status/,'API failures retain the exact HTTP status');
 assert.match(index,/console\.error\('LIVY API request failed'/,'API failures are visible in browser diagnostics');
 assert.match(index,/responseHeaders/,'response headers are attached to API errors');
-assert.match(worker,/wma-cloud-v17/,'deployed release advances the stale-cache generation');
-for(const asset of ['./index.html','./radar-ui.js','./livy-operations.js','./livy-glass.css','./app-update.js','./manifest.json','./version.json','./sw.js']) {
+assert.match(worker,/wma-cloud-v18/,'deployed release advances the stale-cache generation');
+for(const asset of ['./index.html','./radar-ui.js','./livy-operations.js','./livy-ai-gemini.js','./livy-glass.css','./app-update.js','./manifest.json','./version.json','./sw.js']) {
   assert.ok(worker.includes(asset) || asset==='./sw.js','service worker cache manifest must cover '+asset);
 }
 assert.match(radar,/Apple Music returned HTTP /,'Apple Music failures expose their exact status');
