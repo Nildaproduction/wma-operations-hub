@@ -1,5 +1,5 @@
 {
-  "version": "5.5.0",
-  "release": "LIVY 5.5 — Authorised Audio & Cover Asset Desk",
-  "notes": "Apple Music discography track actions for authorised audio files or delivery links and rights-cleared 3000 × 3000 cover exports. Apple streaming audio is not downloadable."
+  "version": "5.6.0",
+  "release": "LIVY 5.6 — Playlist Description & Smart Song Scanner",
+  "notes": "Save playlist descriptions, scan official Apple Music metadata by genre/mood/country and shortlist matching songs without automatic publishing."
 }
