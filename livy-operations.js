@@ -191,6 +191,42 @@ function redrawMobile(){
  $('livyMoreMenu').innerHTML=['command','artists','songs','activity','scanner','radar','analytics'].map(dest=>'<button type="button" data-mobile-destination="'+dest+'">'+(dest==='command'?'Operations':dest[0].toUpperCase()+dest.slice(1))+'</button>').join('');
 }
 setupMobileNavigation();
+/* Expand the free, database-grounded LIVY assistant without an external AI API. */
+const previousLivyAnswer=livyAnswer;
+livyAnswer=function(question){
+ const q=clean(question).toLowerCase();
+ const pipeline=items('pipeline');
+ if(/recruit|onboard|contacted artist|artist pipeline/.test(q)){
+   const unresolved=pipeline.filter(x=>!['onboarded','declined'].includes(x.stage));
+   return 'Recruitment records: '+pipeline.length+'. Outstanding: '+unresolved.length+'.\n'+(unresolved.slice(0,10).map(x=>x.name+' — '+x.stage+'; follow-up '+(x.followUp||'unscheduled')).join('\n')||'No pending artist recruitment records.');
+ }
+ if(/permission|rights|approval/.test(q)){
+   const records=items('rights');
+   return 'Recorded permission entries: '+records.length+'. Approved: '+records.filter(x=>x.status==='approved').length+'.\n'+(records.filter(x=>x.status!=='approved').slice(0,10).map(x=>x.title+' — '+x.status).join('\n')||'No outstanding permission records.');
+ }
+ if(/playlist|soundprint/.test(q)){
+   const plans=items('playlists');
+   return 'Playlist plans: '+plans.length+'.\n'+(plans.map(x=>x.name+' — '+x.status).join('\n')||'No playlist plans yet.');
+ }
+ if(/ambassador|campus|sign.?up/.test(q)){
+   const a=items('ambassadors');
+   return 'Ambassadors: '+a.length+'. Manually reported verified registrations: '+a.reduce((n,x)=>n+(Number(x.signups)||0),0)+'. These numbers are entered in LIVY, not independently verified by LIVY.';
+ }
+ if(/calendar|upcoming release|what.*releas|schedule/.test(q)){
+   const r=db.releases.filter(x=>x.releaseDate&&x.releaseDate>=today()).sort((a,b)=>xDate(a).localeCompare(xDate(b)));
+   return 'Upcoming releases: '+r.length+'.\n'+(r.slice(0,10).map(x=>x.releaseDate+' — '+artistName(x.artistId)+' — '+x.title).join('\n')||'No future-dated releases recorded.');
+ }
+ if(/uploaded track|uploaded song|recorded upload/.test(q)){
+   const n=db.releases.filter(x=>x.uploadStatus==='uploaded').reduce((sum,r)=>sum+trackCount(r),0);
+   return 'Explicitly recorded WMA-uploaded tracks: '+n+'. Older releases without a confirmed upload status are not counted as verified uploads.';
+ }
+ if(/artist count|number of artists|how many artists/.test(q)){
+   return 'Main catalogue artist records: '+db.artists.filter(x=>x.role!=='collaborator').length+'. Collaborator records: '+db.artists.filter(x=>x.role==='collaborator').length+'.';
+ }
+ if(/track count|how many songs|catalogue total/.test(q))return 'Registered catalogue tracks: '+catalogueTotal()+'. Explicitly marked uploaded: '+db.releases.filter(r=>r.uploadStatus==='uploaded').reduce((sum,r)=>sum+trackCount(r),0)+'.';
+ return previousLivyAnswer(question);
+};
+function xDate(x){return String(x.releaseDate||'')}
 const originalRender=render;
 render=function(){
  if(page==='command'){
