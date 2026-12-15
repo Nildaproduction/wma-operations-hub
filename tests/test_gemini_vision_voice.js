@@ -102,6 +102,15 @@ const request=(body,token='Bearer token',origin=base)=>new Request('https://exam
  assert.equal(data.tracks.length,1);
  assert.equal(data.tracks[0].title,"Don't You Know");
  assert.deepEqual(JSON.parse(JSON.stringify(data.uncertainty)),['ISRC not visible']);
+ r=await apiHandler(request({mode:'meeting',question:'What public music metadata is visible?',image:{mimeType:'image/jpeg',base64:'aGVsbG8='}}));
+ assert.equal(r.status,200,'meeting mode should accept a one-frame question');
+ assert.equal((await r.json()).answer,'Only verified totals can be used.');
+ const meetingGemini=JSON.parse(calls[calls.length-1].opts.body);
+ assert.equal(meetingGemini.generationConfig.responseMimeType,undefined);
+ assert.match(meetingGemini.contents[0].parts[0].text,/public music metadata/);
+ assert.equal(meetingGemini.contents[0].parts[1].inline_data.data,'aGVsbG8=');
+ r=await apiHandler(request({mode:'meeting',question:'',image:{mimeType:'image/jpeg',base64:'aGVsbG8='}}));
+ assert.equal(r.status,400,'meeting mode requires a question');
  r=await apiHandler(request({mode:'vision',image:{mimeType:'application/pdf',base64:'aGVsbG8='}}));
  assert.equal(r.status,400);
  r=await apiHandler(request({mode:'vision',image:{mimeType:'image/jpeg',base64:'BAD IMAGE <script>'}}));
