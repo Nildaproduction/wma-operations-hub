@@ -28,7 +28,7 @@ assert.match(source,/Search spellings/);
 assert.match(source,/function platformIdentity/);
 assert.match(source,/Candidate ID:/);
 assert.match(source,/Apple Music only is enough to monitor an artist/);
-assert.match(source,/Spotify \\(optional/);
+assert.match(source,/Spotify \(optional/);
 (async()=>{
   const calls=[];
   context.fetch=async url=>{
