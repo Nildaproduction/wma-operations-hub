@@ -85,7 +85,7 @@ function renderOperations(){
    persistChange(d=>{const r=(d.pipeline||[]).find(x=>x.id===id);if(r){r.stage=input.value;r.updatedAt=stamp()}},'Changed recruitment stage',id);
  });
  for(const collection of ['pipeline','rights','playlists','ambassadors']){
-   v.querySelectorAll('[data-'+(collection==='pipeline'?'pipeline':collection.slice(0,-1))+'-delete]').forEach(button=>{
+   v.querySelectorAll('[data-'+(collection==='pipeline'||collection==='rights'?collection:collection.slice(0,-1))+'-delete]').forEach(button=>{
      button.onclick=()=>{
        if(!confirm('Remove this '+collection+' record?'))return;
        const id=button.dataset[(collection==='pipeline'?'pipeline':collection.slice(0,-1))+'Delete'];
