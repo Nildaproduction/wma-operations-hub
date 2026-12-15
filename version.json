@@ -1,5 +1,5 @@
 {
-  "version": "5.1.0",
-  "release": "LIVY 5.1 — Operations Command Centre",
-  "notes": "Recruitment pipeline, release calendar, permission register, playlist planning, ambassador tracking, mobile navigation, artist-radar synchronisation."
+  "version": "5.1.1",
+  "release": "LIVY 5.1.1 — Radar synchronisation hotfix",
+  "notes": "Reduce Radar synchronisation request size and preserve existing release records during artist-list updates."
 }

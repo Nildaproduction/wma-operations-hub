@@ -1,5 +1,5 @@
 /* LIVY PWA worker. Increment CACHE_VERSION with each public release. */
-const CACHE_VERSION = 'wma-cloud-v11';
+const CACHE_VERSION = 'wma-cloud-v12';
 const ASSETS = ['./', './index.html', './app-update.js', './livy-operations.js', './radar-ui.js', './manifest.json', './version.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_VERSION).then(cache => cache.addAll(ASSETS)));

@@ -7,7 +7,12 @@ const normalized = value => String(value || '').toLocaleLowerCase().replace(/[^a
 
 async function loadRadar() {
   await refresh();
-  let rows = await request(radarPath());
+  let rows;
+  try {
+    rows = await request(radarPath());
+  } catch (error) {
+    throw Error('Radar database read failed: ' + error.message);
+  }
   if (!rows.length) {
     await request('/rest/v1/livy_radar?on_conflict=user_id', {
       method: 'POST',
@@ -23,17 +28,37 @@ async function loadRadar() {
 async function saveRadar(change) {
   const current = await loadRadar();
   const patch = typeof change === 'function' ? change(current) : change;
-  const guard = [`watchlist=eq.${encodeURIComponent(JSON.stringify(current.watchlist || []))}`,
-    `releases=eq.${encodeURIComponent(JSON.stringify(current.releases || []))}`];
-  guard.push(current.checked_at
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw Error('Invalid Radar update request.');
+  }
+  // Avoid sending the entire watchlist and release history as URL filters.
+  // Those long URLs can fail at the API gateway as the catalogue grows.
+  const changedKeys = Object.keys(patch).filter(key =>
+    JSON.stringify(patch[key]) !== JSON.stringify(current[key])
+  );
+  if (!changedKeys.length) {
+    radarCache = current;
+    return current;
+  }
+  // Preserve the last scan's revision when a scheduled scan runs concurrently.
+  // Only fields explicitly present in patch are updated, never the entire row.
+  const scanGuard = current.checked_at
     ? `checked_at=eq.${encodeURIComponent(current.checked_at)}`
-    : 'checked_at=is.null');
-  const rows = await request(`${radarPath()}&${guard.join('&')}`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify(patch)
-  });
-  if (!rows?.length) throw Error('Radar changed during this edit. Reload and retry to preserve the latest scan.');
+    : 'checked_at=is.null';
+  let rows;
+  try {
+    rows = await request(`${radarPath()}&${scanGuard}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(patch)
+    });
+  } catch (error) {
+    throw Error('Radar update request failed: ' + error.message +
+      '. The upload catalogue is unaffected; Radar changes could not be verified.');
+  }
+  if (!rows?.length) {
+    throw Error('Radar was updated by another scan or device. Reopen Radar and retry; your previous records are retained.');
+  }
   radarCache = rows[0];
   return rows[0];
 }
