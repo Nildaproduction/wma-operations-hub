@@ -6,7 +6,7 @@ const worker=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
 assert.equal(version.version,'5.1.0');
 assert.match(index, /src="\.\/livy-operations\.js"/);
-assert.match(index, /id="livyMobileNav"/);
+assert.match(moduleCode, /nav.id=\x27livyMobileNav\x27/);
 assert.match(index, /#workspace>main/);
 assert.match(moduleCode, /function renderPipeline\(/);
 assert.match(moduleCode, /function renderCalendar\(/);
