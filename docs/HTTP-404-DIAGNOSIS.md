@@ -10,6 +10,12 @@ No confirmed application HTTP 404 has been reproduced. The previously supplied s
 
 No browser Network log, HAR, initiator, response body, or response headers were supplied, so exact 404 evidence cannot be invented.
 
+## Confirmed root cause
+
+The repository GitHub API reports `has_pages: false` and no Pages build is configured. This conclusively explains an HTTP 404 for the exact `https://nildaproduction.github.io/wma-operations-hub/index.html` URL: GitHub Pages is disabled for this repository.
+
+The GitHub Pages enable API returned `403 Resource not accessible by integration`; this session has repository administration metadata but lacks write permission for Pages configuration. A repository maintainer must enable Pages once in GitHub Settings.
+
 ## Live reproduction attempt
 
 The deployed URL and asset investigation targets could not be reached from this environment because DNS resolution for `nildaproduction.github.io` failed:
