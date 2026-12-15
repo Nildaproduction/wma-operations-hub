@@ -5,6 +5,7 @@ on:
       - 'index.html'
       - 'radar-ui.js'
       - 'app-update.js'
+      - 'livy-operations.js'
       - 'sw.js'
       - 'version.json'
       - '.github/workflows/livy-frontend-check.yml'
@@ -42,7 +43,7 @@ jobs:
           PY
       - name: Check JavaScript syntax
         run: |
-          for file in /tmp/livy-inline-*.js radar-ui.js app-update.js sw.js; do node --check "$file"; done
+          for file in /tmp/livy-inline-*.js radar-ui.js livy-operations.js app-update.js sw.js; do node --check "$file"; done
           node -e "const v=require('./version.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(v.version))process.exit(1)"
       - name: Run existing radar tests
         run: python3 -m unittest discover -s tests -v
