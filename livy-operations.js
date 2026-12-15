@@ -133,7 +133,7 @@ async function syncRadarCatalogue(){
      const byName=new Map(previous.filter(x=>x.name).map(x=>[norm(x.name),x]));
      const list=artists.map(a=>{
        const prior=byId.get(String(a.catalogue_id))||byName.get(norm(a.name))||{};
-       return {...prior,...a,baseline_at:prior.baseline_at||today(),baseline_pending:prior.baseline_pending??!Object.keys(prior).length};
+       return {...prior,...a,search_spellings:prior.search_spellings||a.search_spellings||'',baseline_at:prior.baseline_at||today(),baseline_pending:prior.baseline_pending??!Object.keys(prior).length};
      });
      const ids=new Set(list.map(x=>String(x.catalogue_id)));
      list.push(...previous.filter(x=>!x.catalogue_id||!ids.has(String(x.catalogue_id))));
