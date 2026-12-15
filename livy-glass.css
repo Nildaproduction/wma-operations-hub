@@ -185,3 +185,19 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
  .livy-media-layout{grid-template-columns:minmax(0,1fr)}
  .livy-media-section{padding:12px}
 }
+
+/* LIVY Head of Operations — Gemini Vision and Voice */
+.livy-ai-head{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:10px 0 20px}
+.livy-ai-head h2{margin:4px 0 6px;font-size:clamp(22px,4vw,30px)}
+.livy-ai-head small{color:#fa96ae;letter-spacing:.1em;font-weight:800}
+.livy-ai-head p{line-height:1.5}
+.livy-ai-reply{margin:15px 0 0;padding:15px;border-radius:14px;border:1px solid #77455d;background:#2c1e2d;white-space:pre-wrap;overflow-wrap:anywhere}
+.livy-ai-reply h3{margin:0 0 9px;color:#ffb2c7}
+.livy-ai-reply p{color:#f4e3ec;line-height:1.7}
+.livy-ai-warning{padding:13px;background:#352923;border:1px solid #86694b;border-radius:13px;margin:16px 0}
+.livy-ai-warning strong{color:#f6cb8c}
+.livy-ai-warning ul{margin:7px 0 0;padding-left:22px}
+.livy-ai-checkbox{align-self:center;display:flex;gap:9px;align-items:center;cursor:pointer}
+.livy-ai-checkbox input{width:18px!important;height:18px;accent-color:#ec648d}
+.livy-ai-status{padding:12px 14px;border:1px solid #4a3a46;background:#221c25;border-radius:12px;overflow-wrap:anywhere}
+@media(max-width:700px){.livy-ai-head{align-items:flex-start;flex-wrap:wrap}.livy-ai-reply{padding:12px}}
