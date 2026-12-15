@@ -69,6 +69,15 @@ function exportOperations(){
   ];
   download(xlsx(sheets),'LIVY-operations-'+today()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
+function renderUpdates(){
+ const version=window.LivyUpdates?.version||'Unknown';
+ return '<section class="panel"><h3>LIVY software updates</h3>'+
+   '<p>Installed version: <strong>LIVY '+html(version)+'</strong></p>'+
+   '<p class="muted">Check manually here whenever you want. Automatic update notifications appear only when a newer published version is available.</p>'+
+   '<button id="livyManualUpdateCheck" type="button" class="primary">Check for updates</button>'+
+   '<p id="livyManualUpdateStatus" role="status" aria-live="polite">No update check requested yet.</p>'+
+   '<p class="muted">New updates are offered for installation. LIVY does not reload automatically while your catalogue has unsynced changes.</p></section>';
+}
 function renderRoadmap(){
  const features=[
   ['Release registrations and track counts','Available'],
@@ -84,12 +93,26 @@ function renderRoadmap(){
  ];
  return '<section class="panel"><h3>Feature delivery status</h3><p class="muted">Software version and feature completion are different. These statuses describe what is present in the application code.</p>'+features.map(([name,status])=>'<div class="livy-item"><strong>'+html(name)+'</strong><small>'+html(status)+'</small></div>').join('')+'</section>';
 }
-const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['ambassadors','Ambassadors'],['roadmap','Feature status']];
+const sections=[['overview','Overview'],['pipeline','Recruitment'],['calendar','Calendar'],['rights','Rights'],['playlists','Playlists'],['ambassadors','Ambassadors'],['roadmap','Feature status'],['updates','Updates']];
 function renderOperations(){
  const v=$('view');if(!v)return;
- const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,ambassadors:renderAmbassadors,roadmap:renderRoadmap}[selectedSection] || renderOverview;
+ const body={overview:renderOverview,pipeline:renderPipeline,calendar:renderCalendar,rights:renderRights,playlists:renderPlaylists,ambassadors:renderAmbassadors,roadmap:renderRoadmap,updates:renderUpdates}[selectedSection] || renderOverview;
  v.innerHTML='<div class="livy-section-top"><div><h2>LIVY Operations Command Centre</h2><p class="muted">Your private operational records · no automatic publication or outbound messages</p></div></div><div class="livy-tabs">'+sections.map(([key,name])=>'<button data-command-tab="'+key+'"'+(selectedSection===key?' class="active"':'')+'>'+name+'</button>').join('')+'</div>'+body();
  v.querySelectorAll('[data-command-tab]').forEach(b=>b.onclick=()=>{selectedSection=b.dataset.commandTab;renderOperations()});
+ const checkButton=$('livyManualUpdateCheck');
+ if(checkButton)checkButton.onclick=async()=>{
+   const status=$('livyManualUpdateStatus');
+   checkButton.disabled=true;
+   status.textContent='Checking for LIVY updates…';
+   try {
+     const result=window.LivyUpdates
+       ? await window.LivyUpdates.check()
+       : {message:'LIVY updater is unavailable. Reload when you are online.'};
+     status.textContent=result.message;
+   } catch(error) {
+     status.textContent='Unable to check for updates: '+error.message;
+   } finally {checkButton.disabled=false;}
+ };
  const forms={recruitForm:['pipeline','name'],rightsForm:['rights','title'],playlistForm:['playlists','name'],ambassadorForm:['ambassadors','name']};
  for(const [id,[collection,field]] of Object.entries(forms)){
    const form=v.querySelector('#'+id);
@@ -182,13 +205,17 @@ function setupMobileNavigation(){
  });
  more.addEventListener('click',event=>{
    const button=event.target.closest('[data-mobile-destination]');if(!button)return;
-   more.hidden=true;page=button.dataset.mobileDestination;query='';render();
+   more.hidden=true;
+   const dest=button.dataset.mobileDestination;
+   if(dest==='updates'){selectedSection='updates';page='command';}
+   else page=dest;
+   query='';render();
  });
 }
 function redrawMobile(){
  if(!$('livyMobileNav'))return;
  $('livyMobileNav').innerHTML=navButton('dashboard','Home','⌂')+navButton('releases','Music','♫')+navButton('livy','LIVY','◉')+navButton('tasks','Tasks','✓')+navButton('more','More','☰');
- $('livyMoreMenu').innerHTML=['command','artists','songs','activity','scanner','radar','analytics'].map(dest=>'<button type="button" data-mobile-destination="'+dest+'">'+(dest==='command'?'Operations':dest[0].toUpperCase()+dest.slice(1))+'</button>').join('');
+ $('livyMoreMenu').innerHTML=['command','updates','artists','songs','activity','scanner','radar','analytics'].map(dest=>'<button type="button" data-mobile-destination="'+dest+'">'+(dest==='command'?'Operations':dest==='updates'?'Updates':dest[0].toUpperCase()+dest.slice(1))+'</button>').join('');
 }
 setupMobileNavigation();
 /* Expand the free, database-grounded LIVY assistant without an external AI API. */
