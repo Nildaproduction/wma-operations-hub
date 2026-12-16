@@ -34,6 +34,7 @@ function outstanding(d,item){
 function groupItems(d,id){return items(d).filter(x=>x.artistId===id&&outstanding(d,x));}
 function groupTask(d,id){return d.tasks.find(t=>t.autoKey===taskPrefix+id);}
 function reconcileQueue(d){
+ for(const item of items(d)){if(!item.date)continue;const r=d.releases.find(r=>r.artistId===item.artistId&&String(r.appleCollectionId||'')===item.id);if(r){r.releaseDate=item.date;r.appleReleaseDate=item.date;}}
  const ids=new Set(items(d).map(x=>x.artistId));
  for(const t of d.tasks.filter(t=>String(t.autoKey||'').startsWith(taskPrefix)))ids.add(t.autoKey.slice(taskPrefix.length));
  for(const id of ids){
@@ -127,7 +128,7 @@ async function fetchTracks(item){
   const d=clone(),target=items(d).find(x=>x.artistId===item.artistId&&x.id===item.id);
   if(!target||target.appleArtistId!==item.appleArtistId)return;
   target.tracks=tracks;target.count=Math.max(Number(album.trackCount)||0,tracks.length);target.complete=tracks.length>=target.count;
-  target.title=String(album.collectionName||target.title);target.url=appleURL(album.collectionViewUrl)||target.url;
+  target.title=String(album.collectionName||target.title);target.url=appleURL(album.collectionViewUrl)||target.url;target.date=validDate(String(album.releaseDate||'').slice(0,10))||target.date;
   if(/[-–]\s*EP$/i.test(target.title))target.kind='EP';else if(/[-–]\s*Single$/i.test(target.title)||target.count===1)target.kind='Single';else if(!/^(single|ep|album)$/i.test(target.kind))target.kind='Album';
   save(d);queueNotice=target.complete?'Track list loaded.':'Partial track list; refresh before completing the release.';
  }catch(e){queueNotice='Track list unavailable: '+e.message;}
@@ -145,13 +146,15 @@ function markDone(artistId,albumId,trackId){
   r={id:uid(),artistId,title:item.title.replace(/\s*[-–]\s*(single|ep)$/i,''),type,releaseDate:item.date||'',status:'uploading',dateAdded:today(),trackCount:Math.max(item.count||1,item.tracks.length),uploadStatus:'not uploaded',uploadDate:'',appleCollectionId:item.id,sourceUrl:item.url||''};
   d.releases.push(r);log(d,'Added','releases',r.title,'From verified Apple Music catalogue');
  }else{r.appleCollectionId=item.id;r.sourceUrl=r.sourceUrl||item.url;r.trackCount=Math.max(trackCount(r,d),item.count||0,item.tracks.length);}
+ if(item.date){r.releaseDate=item.date;r.appleReleaseDate=item.date;}
  let s=songMatch(d,r,t);
  if(!s){
   if(d.songs.some(x=>x.releaseId===r.id&&Number(x.trackNumber)===t.number))throw Error('A song already occupies this track number. Review the existing release before adding another.');
   s={id:uid(),releaseId:r.id,title:t.title,trackNumber:t.number,features:'',creditedArtists:t.credits,dateAdded:today(),appleTrackId:t.id,sourceUrl:t.url||''};
   d.songs.push(s);
  }
- s.appleTrackId=t.id;s.sourceUrl=s.sourceUrl||t.url;s.uploadStatus='uploaded';s.uploadDate=today();
+ s.appleTrackId=t.id;s.sourceUrl=s.sourceUrl||t.url;s.uploadStatus='uploaded';s.uploadDate=today();s.dateAdded=s.uploadDate;
+ const dates=d.songs.filter(s=>s.releaseId===r.id&&s.uploadStatus==='uploaded'&&s.uploadDate).map(s=>s.uploadDate).sort();r.dateAdded=dates[0]||today();
  const full=item.complete&&item.tracks.length>=Number(r.trackCount)&&item.tracks.every(t=>songMatch(d,r,t)?.uploadStatus==='uploaded');
  r.uploadStatus=full?'uploaded':'not uploaded';r.uploadDate=full?today():'';if(full)r.status='live';
  const a=d.artists.find(a=>a.id===artistId);if(a.status==='contacted'||a.status==='profile created')a.status='uploading';
