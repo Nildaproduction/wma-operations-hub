@@ -1,5 +1,5 @@
 {
-  "version": "6.4.2",
-  "release": "LIVY 6.4.2 — Accurate catalogue dates",
-  "notes": "Apple Music metadata supplies the original release date. Research alone does not set the WMA upload date. Song confirmations set actual WMA dates, releases retain their first confirmed addition date, and weekly reporting separates registered metadata from confirmed uploads."
+  "version": "6.5.0",
+  "release": "LIVY 6.5 — Catalogue redesign",
+  "notes": "Selected dark plum and WMA pink interface: artist profiles, release artwork when available, original and WMA upload dates, progress bars, responsive track cards, individual and release completion, and direct mobile navigation."
 }
