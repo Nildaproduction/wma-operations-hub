@@ -34,7 +34,7 @@ function outstanding(d,item){
 function groupItems(d,id){return items(d).filter(x=>x.artistId===id&&outstanding(d,x));}
 function groupTask(d,id){return d.tasks.find(t=>t.autoKey===taskPrefix+id);}
 function reconcileQueue(d){
- for(const item of items(d)){if(!item.date)continue;const r=d.releases.find(r=>r.artistId===item.artistId&&String(r.appleCollectionId||'')===item.id);if(r){r.releaseDate=item.date;r.appleReleaseDate=item.date;}}
+ for(const item of items(d)){if(!item.date)continue;const r=d.releases.find(r=>r.artistId===item.artistId&&String(r.appleCollectionId||'')===item.id);if(r){r.releaseDate=item.date;r.appleReleaseDate=item.date;const tracks=d.songs.filter(s=>s.releaseId===r.id);for(const s of tracks){if(s.uploadStatus==='uploaded'&&s.uploadDate)s.dateAdded=s.uploadDate;else if(r.uploadStatus!=='uploaded'&&s.uploadStatus!=='uploaded'&&s.dateAdded){s.metadataAddedDate=s.metadataAddedDate||s.dateAdded;s.dateAdded='';}}const dates=tracks.filter(s=>s.uploadStatus==='uploaded'&&s.uploadDate).map(s=>s.uploadDate).sort();if(dates.length||r.uploadDate)r.dateAdded=dates[0]||r.uploadDate;else if(r.uploadStatus!=='uploaded'&&!tracks.some(s=>s.uploadStatus==='uploaded')&&r.dateAdded){r.metadataAddedDate=r.metadataAddedDate||r.dateAdded;r.dateAdded='';}}}
  const ids=new Set(items(d).map(x=>x.artistId));
  for(const t of d.tasks.filter(t=>String(t.autoKey||'').startsWith(taskPrefix)))ids.add(t.autoKey.slice(taskPrefix.length));
  for(const id of ids){
