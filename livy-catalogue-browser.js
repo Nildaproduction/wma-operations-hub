@@ -36,6 +36,104 @@ async function updatePortraits(){
  }catch{for(const id of ids)portraits.set(id,{url:'',until:Date.now()+60000});}finally{for(const id of ids)portraitPending.delete(id);}}
 }
 function identityBadge(id){return '<span class="livy-verified" data-verified-artist="'+E(id)+'"'+(verifiedArtist(id)?'':' hidden')+'>✓ Apple Music profile verified</span>';}
+/* Automatically populate saved releases from verified Apple Music tracklists. */
+const tracklistJobs=new Map(),tracklistFailures=new Map(),tracklistDiscographies=new Map();
+let tracklistRunning=false,tracklistUser='';
+const titleKey=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s*[-–]\s*(single|ep)\s*$/i,'').replace(/\s+/g,' ').trim();
+function needsTracklist(r,d=db){const tracks=d.songs.filter(t=>t.releaseId===r.id);return !r.appleCollectionId||!r.appleReleaseDate||tracks.length<trackCount(r,d)||tracks.some(t=>!t.appleTrackId);}
+function lookupArtist(r){
+ const a=get('artists',r.artistId),w=verifiedArtist(r.artistId);
+ return w||(/^\d{4,}$/.test(String(a?.appleArtistId||''))?{apple:String(a.appleArtistId),catalogue_id:a.id}:null);
+}
+function showTracklistState(id,message){for(const el of document.querySelectorAll('[data-tracklist-status]'))if(el.dataset.tracklistStatus===id)el.textContent=message;}
+async function sourceCollection(r,w){
+ const saved=appleID(r);if(saved)return {id:saved,storefront:'KE'};
+ if(!w)throw Error('Verify the artist in Release Radar, or save an official Apple Music release link.');
+ const artist=String(w.apple);
+ if(!tracklistDiscographies.has(artist)){const job=loadArtistDiscography(w);tracklistDiscographies.set(artist,job);job.catch(()=>tracklistDiscographies.delete(artist));}
+ const result=await tracklistDiscographies.get(artist);
+ let matches=result.items.filter(x=>titleKey(x.title)===titleKey(r.title));
+ if(matches.length>1){const exactDate=matches.filter(x=>x.date===r.releaseDate);if(exactDate.length===1)matches=exactDate;else{const sameCount=matches.filter(x=>x.tracks===trackCount(r));if(sameCount.length===1)matches=sameCount;}}
+ if(matches.length!==1)throw Error(matches.length?'Multiple Apple Music editions match. Select the correct release through Research.':'No unique matching release in the available Apple Music catalogue.');
+ return matches[0];
+}
+async function retrieveTracks(r,w){
+ const collection=await sourceCollection(r,w),id=String(collection.id);
+ let lastError='Apple Music did not return a complete tracklist.';
+ for(const country of [...new Set([collection.storefront||'KE','KE','US'])]){
+  try{
+   const rows=await appleLookup({id,entity:'song',country,limit:200});
+   const album=rows.find(x=>x.wrapperType==='collection'&&String(x.collectionId)===id);
+   if(!album)throw Error('Release unavailable in '+country);
+   if(w&&String(album.artistId)!==String(w.apple))throw Error('Apple Music release belongs to a different artist.');
+   if(!w&&titleKey(album.collectionName)!==titleKey(r.title))throw Error('Saved Apple Music release title does not match.');
+   if(!w&&titleKey(album.artistName)!==titleKey(artistName(r.artistId)))throw Error('Saved Apple Music release artist does not match.');
+   const tracks=[...new Map(rows.filter(x=>x.wrapperType==='track'&&String(x.collectionId)===id&&/^\d+$/.test(String(x.trackId||''))&&x.trackName).map(x=>[String(x.trackId),x])).values()].sort((a,b)=>Number(a.discNumber||1)-Number(b.discNumber||1)||Number(a.trackNumber||0)-Number(b.trackNumber||0));
+   const count=Number(album.trackCount);
+   if(!Number.isInteger(count)||count<1||tracks.length!==count)throw Error('Incomplete Apple Music tracklist ('+tracks.length+' of '+(count||'?')+').');
+   return {id,album,tracks};
+  }catch(e){lastError=e.message;}
+ }
+ throw Error(lastError);
+}
+function mergeTracklist(d,releaseId,data){
+ const r=d.releases.find(x=>x.id===releaseId);if(!r)throw Error('Release removed.');
+ const id=String(data.id);
+ if(r.appleCollectionId&&String(r.appleCollectionId)!==id)throw Error('The saved release ID has changed.');
+ if(d.releases.some(x=>x.id!==r.id&&x.artistId===r.artistId&&String(x.appleCollectionId||'')===id))throw Error('This Apple Music edition already exists in another release record.');
+ const existing=d.songs.filter(x=>x.releaseId===r.id),used=new Set();
+ const allUploaded=r.uploadStatus==='uploaded',albumDate=String(data.album.releaseDate||'').slice(0,10);
+ let added=0;
+ for(const [index,t] of data.tracks.entries()){
+  const tid=String(t.trackId),number=index+1;
+  let song=existing.find(x=>String(x.appleTrackId||'')===tid);
+  if(!song){const matches=existing.filter(x=>!x.appleTrackId&&!used.has(x.id)&&titleKey(x.title)===titleKey(t.trackName)&&Number(x.trackNumber)===number);if(matches.length===1)song=matches[0];}
+  if(!song){const matches=existing.filter(x=>!x.appleTrackId&&!used.has(x.id)&&titleKey(x.title)===titleKey(t.trackName));if(matches.length===1)song=matches[0];}
+  if(song&&used.has(song.id))throw Error('Existing track records need review before matching.');
+  if(!song){
+   if(existing.some(x=>!used.has(x.id)&&Number(x.trackNumber)===number))throw Error('Existing track '+number+' differs from Apple Music. Review the release before importing.');
+   song={id:uid(),releaseId:r.id,title:String(t.trackName),trackNumber:number,features:'',creditedArtists:String(t.artistName||''),dateAdded:allUploaded?(r.uploadDate||''):'',metadataAddedDate:today(),uploadStatus:allUploaded?'uploaded':'not uploaded',uploadDate:allUploaded?(r.uploadDate||''):''};d.songs.push(song);added++;
+  }
+  used.add(song.id);song.appleTrackId=tid;song.discNumber=Number(t.discNumber)||1;song.trackNumber=number;song.sourceUrl=sourceURL(t.trackViewUrl)||song.sourceUrl||'';song.creditedArtists=song.creditedArtists||String(t.artistName||'');
+ }
+ if(existing.some(t=>!used.has(t.id)))throw Error('Existing songs do not all match this edition. No records were changed.');
+ r.appleCollectionId=id;r.sourceUrl=sourceURL(data.album.collectionViewUrl)||r.sourceUrl||'';r.artworkUrl=safeArt(data.album.artworkUrl100)||r.artworkUrl||'';
+ if(/^\d{4}-\d{2}-\d{2}$/.test(albumDate)){r.releaseDate=albumDate;r.appleReleaseDate=albumDate;}
+ r.trackCount=data.tracks.length;r.metadataCheckedAt=stamp();
+ return added;
+}
+async function hydrateRelease(id,force=false){
+ if(!session||conflict||!get('releases',id)||tracklistJobs.has(id))return;
+ const r=get('releases',id);if(!force&&!needsTracklist(r))return;
+ if(!force&&tracklistFailures.get(id)?.until>Date.now())return;
+ const user=session.user.id,snapshot={...r},w=lookupArtist(r);
+ if(!w&&!appleID(r)){showTracklistState(id,'Verify artist in Release Radar to retrieve songs automatically.');return;}
+ tracklistJobs.set(id,true);showTracklistState(id,'Retrieving Apple Music songs…');
+ try{
+  const data=await retrieveTracks(snapshot,w);
+  if(!session||session.user.id!==user||conflict)return;
+  const current=get('releases',id);
+  if(!current||current.artistId!==snapshot.artistId||current.title!==snapshot.title||appleID(current)!==appleID(snapshot))return;
+  const d=clone(),added=mergeTracklist(d,id,data);
+  reconcileAutoTasks(d);weeklyFollowups(d);validate(d);
+  log(d,'Updated','releases',current.title,added+' songs automatically imported from Apple Music; upload dates preserved.');
+  if(!commit(d))throw Error('Could not save retrieved tracks.');
+  tracklistFailures.delete(id);if(['artist','releases'].includes(page))render();
+ }catch(e){tracklistFailures.set(id,{message:e.message,until:Date.now()+300000});showTracklistState(id,e.message);}
+ finally{tracklistJobs.delete(id);}
+}
+async function autoTracklists(){
+ if(!session||conflict||tracklistRunning||typeof appleLookup!=='function')return;
+ if(tracklistUser!==session.user.id){tracklistUser=session.user.id;tracklistFailures.clear();tracklistDiscographies.clear();}
+ tracklistRunning=true;const user=session.user.id;
+ try{
+  // Artist screen: hydrate all displayed releases, not just the expanded one.
+  // Global releases screen: hydrate expanded cards to avoid bulk API requests.
+  const ids=[...document.querySelectorAll('[data-release-detail]')].filter(el=>page==='artist'||el.open).map(el=>el.dataset.releaseDetail);
+  for(const id of ids){if(session?.user.id!==user||conflict||!['artist','releases'].includes(page))break;await hydrateRelease(id);}
+ }finally{tracklistRunning=false;}
+}
+
 function releaseCard(r){
  const songs=db.songs.filter(s=>s.releaseId===r.id).sort((a,b)=>Number(a.trackNumber)-Number(b.trackNumber)||collator.compare(a.title,b.title));
  const total=trackCount(r),done=uploadedTracks(r),percent=total?Math.min(100,Math.round(done/total*100)):0,complete=r.uploadStatus==='uploaded'||(total>0&&done>=total),source=sourceURL(r.sourceUrl),apple=appleID(r),appleLink=apple?'https://music.apple.com/ke/album/'+apple:'';
@@ -45,7 +143,7 @@ function releaseCard(r){
  '<div class="livy-release-body"><div class="livy-date-grid"><div class="livy-date-card"><span class="livy-date-icon">▦</span><div><small>Original release date</small><strong>'+E(dateLabel(r.releaseDate,'Unknown'))+'</strong><small>'+E(r.appleReleaseDate?'Apple Music metadata':'Recorded release date')+'</small></div></div><div class="livy-date-card livy-date-upload"><span class="livy-date-icon">↑</span><div><small>Date added to WMA</small><strong>'+E(firstDate)+'</strong><small>First confirmed upload</small></div></div></div>'+
  '<div class="livy-progress-card"><div class="livy-progress-head"><strong>Upload progress</strong><span>'+done+' / '+total+' songs</span>'+(complete?'<span class="livy-verified">✓ Uploaded</span>':'')+'</div><div class="livy-progress-line"><progress max="100" value="'+percent+'" aria-label="Upload progress"></progress><span>'+percent+'%</span></div>'+(r.uploadDate?'<small>Fully uploaded: '+E(dateLabel(r.uploadDate))+'</small>':'')+'</div>'+
  '<div class="livy-track-heading"><h3>Tracks ('+total+')</h3>'+btn('+ Add song','add','songs',r.id)+'</div>'+
- (songs.length<total?'<p class="muted">'+songs.length+' of '+total+' song records saved. Research this release to retrieve the tracklist.</p>':'')+
+ (needsTracklist(r)?'<p class="muted" data-tracklist-status="'+E(r.id)+'">'+E(tracklistFailures.get(r.id)?.message||(conflict?'Resolve the sync conflict before importing tracks.':songs.length+' of '+total+' songs saved. Apple Music tracklist will load automatically.'))+'</p><button type="button" data-refresh-tracklist="'+E(r.id)+'">Refresh Apple Music songs</button>':'')+
  '<div class="livy-tracks">'+songs.map((t,i)=>{const uploaded=t.uploadStatus==='uploaded'||r.uploadStatus==='uploaded',url=sourceURL(t.sourceUrl),spotify=spotifyURL(t.spotifyUrl||'','single');return '<article class="livy-track"><span class="livy-track-no">'+E(t.trackNumber||i+1)+'</span>'+artMarkup(r,true)+'<div class="livy-track-title"><strong>'+E(t.title)+'</strong><small>'+E(t.features||t.creditedArtists||artistName(r.artistId))+'</small><small class="'+(uploaded?'livy-upload-ok':'muted')+'">'+(uploaded?'✓ Uploaded':'Pending upload')+'</small></div><button class="livy-track-done'+(uploaded?' is-done':'')+'" data-catalogue-upload="'+E(t.id)+'" data-uploaded="'+uploaded+'">'+(uploaded?'✓ Done':'Done')+'</button><details class="livy-track-more"><summary aria-label="Track actions">···</summary><div class="tools">'+(url?'<a href="'+E(url)+'" target="_blank" rel="noopener">Open song</a><button data-copy-link="'+E(url)+'">Copy link</button>':'')+(spotify&&spotify!==url?'<a href="'+E(spotify)+'" target="_blank" rel="noopener">Spotify</a><button data-copy-link="'+E(spotify)+'">Copy Spotify link</button>':'')+btn('Edit','edit','songs',t.id)+btn('Delete','delete','songs',t.id)+'</div></details></article>';}).join('')+'</div>'+
  '<div class="livy-release-actions">'+(appleLink?'<a href="'+E(appleLink)+'" target="_blank" rel="noopener noreferrer">♫ View on Apple Music ↗</a>':source?'<a href="'+E(source)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a>':'')+(complete?'<button class="livy-release-complete" disabled>✓ Release uploaded</button>':'<button class="primary" data-confirm-release="'+E(r.id)+'">✓ Mark release as done</button>')+'</div>'+
  '<details class="livy-release-options"><summary>Release links & settings</summary>'+releaseLinks(r)+'<div class="tools">'+btn('Edit release','edit','releases',r.id)+'</div></details></div></details>';
@@ -76,10 +174,10 @@ function showReleases(){const s=state.releases,eligible=artistsFor({...s,query:'
 function showArtist(a){const newArtist=state.lastArtist!==a.id;if(newArtist){state.artistType='all';state.lastArtist=a.id;}const releases=db.releases.filter(r=>r.artistId===a.id);if(newArtist&&releases.length)state.expanded.add(releases[0].id);return '<div class="livy-artist-hero"><button class="livy-back" data-action="nav" data-type="artists" aria-label="Back to artists">‹</button>'+portraitMarkup(a)+'<div class="livy-artist-info"><h2>'+E(a.name)+'</h2>'+identityBadge(a.id)+'<p>'+E(counts(a))+'</p></div></div><div class="tools">'+btn('Add release','add','releases',a.id)+btn('Edit artist','edit','artists',a.id)+'</div>'+typeTabs(state.artistType,releases)+releases.filter(r=>state.artistType==='all'||r.type===state.artistType).sort((a,b)=>collator.compare(a.title,b.title)).map(releaseCard).join('')+(releases.length?'':'<p>No releases saved yet. Research this artist to add their available catalogue.</p>');}
 async function copyLink(url){const safe=sourceURL(url);if(!safe)return;try{await navigator.clipboard.writeText(safe);$('catalogueStatus').textContent='Link copied.';}catch{const box=$('catalogueCopyFallback');box.hidden=false;box.value=safe;box.focus();box.select();$('catalogueStatus').textContent='Select and copy the highlighted link.';}}
 function editSpotify(id){const r=get('releases',id);if(!r)return;let dialog=$('catalogueSpotifyDialog');if(dialog)dialog.remove();dialog=document.createElement('dialog');dialog.id='catalogueSpotifyDialog';dialog.setAttribute('aria-labelledby','catalogueSpotifyTitle');dialog.innerHTML='<form id="catalogueSpotifyForm"><h3 id="catalogueSpotifyTitle">Spotify link for '+E(r.title)+'</h3><p>Paste the direct Spotify '+(r.type==='single'?'track or album':'album')+' link. Clear the field to remove a saved link.</p><label>Spotify URL<input id="catalogueSpotifyUrl" type="text" autocomplete="off" value="'+E(r.spotifyUrl||'')+'" placeholder="https://open.spotify.com/album/…"></label><p id="catalogueSpotifyError" role="alert"></p><div class="tools"><button type="submit" class="primary">Save link</button><button type="button" id="catalogueSpotifyCancel">Cancel</button></div></form>';document.body.append(dialog);$('catalogueSpotifyCancel').onclick=()=>dialog.close();$('catalogueSpotifyForm').onsubmit=e=>{e.preventDefault();const raw=$('catalogueSpotifyUrl').value.trim(),url=spotifyURL(raw,r.type);if(raw&&!url){$('catalogueSpotifyError').textContent='Enter a direct Spotify '+(r.type==='single'?'track or album':'album')+' link. A search page is not a release link.';return;}const d=clone(),release=d.releases.find(x=>x.id===id);release.spotifyUrl=url;validate(d);log(d,'Updated','releases',release.title,'Spotify link '+(url?'saved':'removed'));if(commit(d)){dialog.close();render();}};dialog.showModal();$('catalogueSpotifyUrl').focus();}
-function bind(){document.querySelectorAll('[data-confirm-release]').forEach(b=>b.onclick=()=>{try{confirmRelease(b.dataset.confirmRelease)}catch(e){$('catalogueStatus').textContent=e.message;}});document.querySelectorAll('[data-cover-release]').forEach(el=>{if(el.closest('details')?.open)void loadCover(el);});document.querySelectorAll('[data-match-spotify]').forEach(b=>b.onclick=()=>{const r=get('releases',b.dataset.matchSpotify);window.LivyResearch.openSpotifyRelease(artistName(r.artistId),r.title);});const expand=$('catalogueExpand'),collapse=$('catalogueCollapse');if(page==='artists'){expand.hidden=true;collapse.hidden=true;}else{expand.onclick=()=>{document.querySelectorAll('[data-release-detail]').forEach(d=>{d.open=true;state.expanded.add(d.dataset.releaseDetail);});};collapse.onclick=()=>{document.querySelectorAll('[data-release-detail]').forEach(d=>{d.open=false;state.expanded.delete(d.dataset.releaseDetail);});};}document.querySelectorAll('[data-research-links]').forEach(b=>b.onclick=()=>{const r=get('releases',b.dataset.researchLinks);window.LivyResearch.openRelease(artistName(r.artistId),r.title,null);});const s=page==='artists'?state.artists:state.releases;document.querySelectorAll('[data-catalogue-letter]').forEach(b=>b.onclick=()=>{s.letter=b.dataset.catalogueLetter;if(page==='releases')s.artist='all';render();});const query=$('catalogueQuery');if(query)query.oninput=()=>{const pos=query.selectionStart;s.query=query.value;render();const next=$('catalogueQuery');next?.focus();try{next?.setSelectionRange(pos,pos);}catch{}};const role=$('catalogueRole');if(role)role.onchange=()=>{state.artists.role=role.value;render();};const artist=$('catalogueArtist');if(artist)artist.onchange=()=>{state.releases.artist=artist.value;render();};document.querySelectorAll('[data-catalogue-type]').forEach(b=>b.onclick=()=>{if(page==='artist')state.artistType=b.dataset.catalogueType;else state.releases.type=b.dataset.catalogueType;render();});document.querySelectorAll('[data-release-detail]').forEach(d=>d.ontoggle=()=>{if(d.open){state.expanded.add(d.dataset.releaseDetail);const el=d.querySelector('[data-cover-release]');if(el)void loadCover(el);}else state.expanded.delete(d.dataset.releaseDetail);});document.querySelectorAll('[data-copy-link]').forEach(b=>b.onclick=()=>void copyLink(b.dataset.copyLink));document.querySelectorAll('[data-edit-spotify]').forEach(b=>b.onclick=()=>editSpotify(b.dataset.editSpotify));document.querySelectorAll('[data-catalogue-upload]').forEach(b=>b.onclick=()=>{try{window.LivyResearch.markSong(b.dataset.catalogueUpload,b.dataset.uploaded!=='true');}catch(e){$('catalogueStatus').textContent=e.message;}});}
+function bind(){document.querySelectorAll('[data-refresh-tracklist]').forEach(b=>b.onclick=()=>void hydrateRelease(b.dataset.refreshTracklist,true));document.querySelectorAll('[data-confirm-release]').forEach(b=>b.onclick=()=>{try{confirmRelease(b.dataset.confirmRelease)}catch(e){$('catalogueStatus').textContent=e.message;}});document.querySelectorAll('[data-cover-release]').forEach(el=>{if(el.closest('details')?.open)void loadCover(el);});document.querySelectorAll('[data-match-spotify]').forEach(b=>b.onclick=()=>{const r=get('releases',b.dataset.matchSpotify);window.LivyResearch.openSpotifyRelease(artistName(r.artistId),r.title);});const expand=$('catalogueExpand'),collapse=$('catalogueCollapse');if(page==='artists'){expand.hidden=true;collapse.hidden=true;}else{expand.onclick=()=>{document.querySelectorAll('[data-release-detail]').forEach(d=>{d.open=true;state.expanded.add(d.dataset.releaseDetail);});};collapse.onclick=()=>{document.querySelectorAll('[data-release-detail]').forEach(d=>{d.open=false;state.expanded.delete(d.dataset.releaseDetail);});};}document.querySelectorAll('[data-research-links]').forEach(b=>b.onclick=()=>{const r=get('releases',b.dataset.researchLinks);window.LivyResearch.openRelease(artistName(r.artistId),r.title,null);});const s=page==='artists'?state.artists:state.releases;document.querySelectorAll('[data-catalogue-letter]').forEach(b=>b.onclick=()=>{s.letter=b.dataset.catalogueLetter;if(page==='releases')s.artist='all';render();});const query=$('catalogueQuery');if(query)query.oninput=()=>{const pos=query.selectionStart;s.query=query.value;render();const next=$('catalogueQuery');next?.focus();try{next?.setSelectionRange(pos,pos);}catch{}};const role=$('catalogueRole');if(role)role.onchange=()=>{state.artists.role=role.value;render();};const artist=$('catalogueArtist');if(artist)artist.onchange=()=>{state.releases.artist=artist.value;render();};document.querySelectorAll('[data-catalogue-type]').forEach(b=>b.onclick=()=>{if(page==='artist')state.artistType=b.dataset.catalogueType;else state.releases.type=b.dataset.catalogueType;render();});document.querySelectorAll('[data-release-detail]').forEach(d=>d.ontoggle=()=>{if(d.open){state.expanded.add(d.dataset.releaseDetail);const el=d.querySelector('[data-cover-release]');if(el)void loadCover(el);void autoTracklists();}else state.expanded.delete(d.dataset.releaseDetail);});document.querySelectorAll('[data-copy-link]').forEach(b=>b.onclick=()=>void copyLink(b.dataset.copyLink));document.querySelectorAll('[data-edit-spotify]').forEach(b=>b.onclick=()=>editSpotify(b.dataset.editSpotify));document.querySelectorAll('[data-catalogue-upload]').forEach(b=>b.onclick=()=>{try{window.LivyResearch.markSong(b.dataset.catalogueUpload,b.dataset.uploaded!=='true');}catch(e){$('catalogueStatus').textContent=e.message;}});}
 const style=document.createElement('style');style.textContent='.catalogue-letters{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}.catalogue-letters button{min-width:40px}.catalogue-letters small{opacity:.65}.catalogue-artist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.catalogue-artist-open{font-size:1.25rem;font-weight:700}.catalogue-release summary{cursor:pointer;padding:8px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.catalogue-release summary::before{content:"▸"}.catalogue-release[open] summary::before{content:"▾"}.catalogue-release summary strong{font-size:1.1rem}.catalogue-release summary span{opacity:.75}.catalogue-links{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}.catalogue-links a{overflow-wrap:anywhere}#catalogueSpotifyDialog{max-width:min(540px,92vw)}#catalogueSpotifyUrl{width:100%;box-sizing:border-box}#catalogueCopyFallback{width:100%;box-sizing:border-box}';document.head.append(style);
-const previousRender=render;render=function(){previousRender();if(!['artists','artist','releases'].includes(page))return;const view=$('view');const research=[...view.querySelectorAll('button')].find(b=>b.textContent==='Research this artist’s releases'||b.textContent==='Discover Kenyan artists');const a=page==='artist'?get('artists',selected):null;if(page==='artist'&&!a)return;view.innerHTML=(page==='artists'?showArtists():page==='releases'?showReleases():showArtist(a))+'<div class="tools"><button id="catalogueExpand">Expand all releases</button><button id="catalogueCollapse">Collapse all releases</button></div><p id="catalogueStatus" role="status" aria-live="polite"></p><input id="catalogueCopyFallback" readonly hidden aria-label="Link to copy">';if(research)view.prepend(research);bind();if(page==='artist'||page==='artists')void refreshVerification();};
+const previousRender=render;render=function(){previousRender();if(!['artists','artist','releases'].includes(page))return;const view=$('view');const research=[...view.querySelectorAll('button')].find(b=>b.textContent==='Research this artist’s releases'||b.textContent==='Discover Kenyan artists');const a=page==='artist'?get('artists',selected):null;if(page==='artist'&&!a)return;view.innerHTML=(page==='artists'?showArtists():page==='releases'?showReleases():showArtist(a))+'<div class="tools"><button id="catalogueExpand">Expand all releases</button><button id="catalogueCollapse">Collapse all releases</button></div><p id="catalogueStatus" role="status" aria-live="polite"></p><input id="catalogueCopyFallback" readonly hidden aria-label="Link to copy">';if(research)view.prepend(research);bind();if(['artist','artists','releases'].includes(page))void refreshVerification();};
 let lastVerify=0,verifyUser='';
-async function refreshVerification(){if(!session||typeof loadRadar!=='function')return;const user=session.user.id;if(verifyUser===user&&Date.now()-lastVerify<60000){void updatePortraits();return;}if(verifyUser!==user){verifiedProfiles=[];portraits.clear();portraitPending.clear();}verifyUser=user;lastVerify=Date.now();try{const radar=await loadRadar();if(session?.user.id!==user)return;verifiedProfiles=radar.watchlist||[];for(const el of document.querySelectorAll('[data-verified-artist]')){el.hidden=!(radar.watchlist||[]).some(w=>String(w.catalogue_id)===el.dataset.verifiedArtist&&/^\d+$/.test(String(w.apple||'')));}void updatePortraits();}catch{}}
+async function refreshVerification(){if(!session||typeof loadRadar!=='function')return;const user=session.user.id;if(verifyUser===user&&Date.now()-lastVerify<60000){void updatePortraits();void autoTracklists();return;}if(verifyUser!==user){verifiedProfiles=[];portraits.clear();portraitPending.clear();}verifyUser=user;lastVerify=Date.now();try{const radar=await loadRadar();if(session?.user.id!==user)return;verifiedProfiles=radar.watchlist||[];for(const el of document.querySelectorAll('[data-verified-artist]')){el.hidden=!(radar.watchlist||[]).some(w=>String(w.catalogue_id)===el.dataset.verifiedArtist&&/^\d+$/.test(String(w.apple||'')));}void updatePortraits();void autoTracklists();}catch{void autoTracklists();}}
 window.LivyCatalogueBrowser={initial,spotifyURL};
 })();
