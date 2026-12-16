@@ -17,7 +17,10 @@ function artistSpellings(artist) {
   }).slice(0, 5);
 }
 
+function radarOfflineKey(){return KEY+'-radar-cache-'+session.user.id;}
+function cacheRadar(row){try{localStorage.setItem(radarOfflineKey(),JSON.stringify(row));}catch{}}
 async function loadRadar() {
+  if(navigator.onLine===false){const row=JSON.parse(localStorage.getItem(radarOfflineKey())||'null');if(!row)throw Error('No saved Radar snapshot. Open Radar online once.');return row;}
   await refresh();
   let rows;
   try {
@@ -34,10 +37,11 @@ async function loadRadar() {
     rows = await request(radarPath());
   }
   if (!rows.length) throw Error('Radar row was not available to the signed-in Supabase user');
-  return rows[0];
+  cacheRadar(rows[0]);return rows[0];
 }
 
 async function saveRadar(change) {
+  if(navigator.onLine===false)throw Error('Radar monitoring settings require internet. Saved catalogue and tasks remain editable offline.');
   const current = await loadRadar();
   const patch = typeof change === 'function' ? change(current) : change;
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
@@ -71,7 +75,7 @@ async function saveRadar(change) {
   if (!rows?.length) {
     throw Error('Radar was updated by another scan or device. Reopen Radar and retry; your previous records are retained.');
   }
-  radarCache = rows[0];
+  radarCache = rows[0];cacheRadar(rows[0]);
   return rows[0];
 }
 
@@ -650,6 +654,7 @@ function radarArtistCard(watch) {
 
 async function renderRadar(view) {
   const currentPage = page;
+  if(currentPage==='analytics'&&window.LivyIntelligence){window.LivyIntelligence.draw();return;}
   view.innerHTML = '<h2>Release Radar</h2><p>Loading private records…</p>';
   try {
     const radar = await loadRadar();
@@ -672,7 +677,7 @@ async function renderRadar(view) {
       `<p>${(release.songs || []).map(esc).join(' · ')}</p>${releaseLink(release.url)}` +
       `<label>Review status<select data-release-status="${esc(release.id)}">${['Baseline', 'In catalogue', 'Awaiting review', 'Listened to', 'Permission pending', 'Ready for upload', 'Uploaded to WMA'].map(status => `<option ${status === release.status ? 'selected' : ''}>${status}</option>`).join('')}</select></label></div>`
     ).join('');
-    view.innerHTML = `<h2>Release Radar</h2><p>Last successful scan: ${esc(radar.checked_at || 'Not yet run')}</p>` +
+    view.innerHTML = `<h2>Release Radar</h2>${navigator.onLine===false?'<p>Offline · saved monitoring snapshot. Changes to Radar settings require internet.</p>':''}<p>Last successful scan: ${esc(radar.checked_at || 'Not yet run')}</p>` +
       `<div class="panel"><div class="tools"><h3>Monitored artists · ${radar.watchlist.length}</h3>` +
       `<button class="primary" id="discoverArtists">Discover catalogue artists</button>` +
       `<a href="https://github.com/Nildaproduction/wma-operations-hub/actions/workflows/radar.yml" target="_blank" rel="noopener noreferrer">Manual test email (GitHub Actions)</a></div>` +
