@@ -244,5 +244,17 @@ function drawBriefControls(){
 const oldBrief=openBrief;
 openBrief=function(auto=false){oldBrief(false);drawBriefControls();if(auto&&$('briefAuto').checked)speakBrief();void refreshQueue();};
 setInterval(()=>{if(session&&!conflict)void refreshQueue();},60000);
-window.LivyUploadQueue={refresh:()=>refreshQueue(true)};
+async function addRecent(watch,albums){
+ if(!session||conflict)throw Error('Resolve sync conflicts before saving discoveries.');
+ const user=session.user.id,radar=await loadRadar();
+ if(session?.user.id!==user||conflict)throw Error('Workspace changed; retry.');
+ const verified=(radar.watchlist||[]).find(x=>String(x.catalogue_id)===String(watch.catalogue_id)&&String(x.apple)===String(watch.apple));
+ if(!verified)throw Error('The verified artist profile changed. Reopen Release Radar.');
+ const d=clone(),before=JSON.stringify(d);
+ for(const album of albums)mergeAlbum(d,String(watch.catalogue_id),String(watch.apple),{...album,count:album.tracks,kind:album.tracks===1?'Single':album.kind});
+ reconcileQueue(d);
+ if(JSON.stringify(d)!==before)save(d);
+ return albums.length;
+}
+window.LivyUploadQueue={refresh:()=>refreshQueue(true),addRecent};
 })();
