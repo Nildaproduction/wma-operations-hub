@@ -2,7 +2,7 @@
    Background checks remain silent unless a newer published version exists. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '6.8.1';
+  const CURRENT_VERSION = '6.8.2';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -12,6 +12,13 @@
   const versionLabel = document.getElementById('livyCurrentVersion');
   if (!banner || !message || !button || !dismiss) return;
   if (versionLabel) versionLabel.textContent = 'LIVY ' + CURRENT_VERSION;
+  const installedLabel=document.getElementById('livyInstalledVersion');
+  const shellVersion=document.querySelector('meta[name="livy-release"]')?.content||'';
+  const installKey='livy-update-attempt';
+  let workerVersion='';
+  function askWorker(worker){return new Promise(resolve=>{if(!worker)return resolve('');const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve('');},1500);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(String(e.data?.version||''));};try{worker.postMessage({type:'LIVY_GET_VERSION'},[ch.port2]);}catch{clearTimeout(timer);resolve('');}});}
+  async function showInstalled(){workerVersion=await askWorker(navigator.serviceWorker?.controller);const matched=shellVersion===CURRENT_VERSION&&workerVersion===CURRENT_VERSION;const label='LIVY '+CURRENT_VERSION+(matched?' · Installed':' · '+(workerVersion&&workerVersion!==CURRENT_VERSION?'Restart required':'Checking cache'));if(installedLabel)installedLabel.textContent=label;if(matched){try{sessionStorage.removeItem(installKey);}catch{}}return matched;}
+  void showInstalled();
 
   // The banner is exclusively an available-update notification, not a
   // persistent update centre or a place for "up to date"/offline messages.
@@ -63,15 +70,17 @@
       const data = await response.json();
       const latest = String(data.version || '');
       if (!/^\d+\.\d+\.\d+$/.test(latest)) throw Error('Invalid version information');
-      if (compare(latest, CURRENT_VERSION) > 0) {
+      const confirmed=await showInstalled();
+      if (compare(latest, CURRENT_VERSION) > 0 || (!confirmed && latest===CURRENT_VERSION)) {
         if (targetVersion !== latest) dismissedVersion = '';
         targetVersion = latest;
         window.LivySuite?.publish('update','update:'+latest,'LIVY update available','Version '+latest+' is ready to install.','update');
         if (manual || dismissedVersion !== latest) {
           button.hidden = false;
           button.disabled = false;
-          button.textContent = 'Install update';
-          setBanner('Update available · LIVY ' + latest + ' is ready to install.');
+          button.textContent = latest===CURRENT_VERSION?'Repair installation':'Install update';
+          let attempted='';try{attempted=sessionStorage.getItem(installKey)||'';}catch{}
+          setBanner(attempted===latest?'LIVY '+latest+' is published but this device has not confirmed installation. Retry update.':'Update available · LIVY '+latest+' is ready to install.');
         }
         return { status: 'available', version: latest,
           message: 'LIVY ' + latest + ' is available. Select Install update in the notification.' };
@@ -94,7 +103,8 @@
   };
 
   navigator.serviceWorker?.addEventListener('controllerchange', () => {
-    if (applying) location.reload();
+    if (applying) {location.reload();return;}
+    void showInstalled();
   });
 
   const apply = async () => {
@@ -108,7 +118,8 @@
     button.textContent = 'Updating…';
     setBanner('Preparing LIVY ' + targetVersion + '…');
     try {
-      registration = registration || await navigator.serviceWorker.getRegistration('./');
+      try{sessionStorage.setItem(installKey,targetVersion);}catch{}
+      registration = await navigator.serviceWorker.getRegistration('./');
       if (!registration) registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await registration.update();
       let waiting = registration.waiting;
@@ -127,6 +138,8 @@
         waiting = registration.waiting;
       }
       if (waiting) {
+        const waitingVersion=await askWorker(waiting);
+        if(waitingVersion&&compare(waitingVersion,targetVersion)<0)throw Error('The waiting worker is an older release. Retry after the latest files are available.');
         waiting.postMessage({ type: 'LIVY_SKIP_WAITING' });
         // Allow retry instead of leaving an indefinite installing state.
         setTimeout(() => {
@@ -137,7 +150,9 @@
         return; // controllerchange reloads after activation
       }
       if (navigator.serviceWorker.controller) {
-        location.reload();
+        const actual=await askWorker(navigator.serviceWorker.controller);
+        if(actual===targetVersion){location.reload();return;}
+        throw Error('The new worker is not installed yet. Close other LIVY windows and retry.');
       } else {
         setBanner('Update prepared. Close and reopen LIVY to complete installation.');
         applying = false;
@@ -145,7 +160,7 @@
         button.textContent = 'Install update';
       }
     } catch (error) {
-      setBanner('Update could not be installed. Check your connection and retry.');
+      setBanner('Update not confirmed · '+error.message+' Your workspace has been retained.');
       console.error('LIVY update failure', error);
       applying = false;
       button.disabled = false;
@@ -164,7 +179,8 @@
   // Manual update checks are available inside More → Updates / Operations → Updates.
   window.LivyUpdates = {
     check: () => checkForUpdates({ manual: true }),
-    version: CURRENT_VERSION
+    version: CURRENT_VERSION,
+    installed: showInstalled
   };
   window.addEventListener('focus', () => { void checkForUpdates(); });
   document.addEventListener('visibilitychange', () => {
@@ -172,6 +188,6 @@
   });
   window.addEventListener('online', () => { void checkForUpdates(); });
   void checkForUpdates();
-  navigator.serviceWorker?.ready.then(r => { registration = r; }).catch(() => {});
+  navigator.serviceWorker?.ready.then(r => { registration = r; void showInstalled(); }).catch(() => {});
   setInterval(() => { void checkForUpdates(); }, 60 * 60 * 1000);
 })();
