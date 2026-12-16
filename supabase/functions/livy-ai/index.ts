@@ -111,6 +111,7 @@ async function releaseDetails(id) {
  return {...row,tracks,sources,uncertainty,checkedAt:new Date().toISOString(),complete:tracks.length===row.trackCount,collaborators:[...new Set(tracks.map(x=>x.features).filter(Boolean))].join(', ')};
 }
 async function researchMusic(payload) {
+ if(payload.provider==='spotify')return spotifyResearch(payload);
  const action=payload.action;
  if(action==='release')return {draft:await releaseDetails(String(payload.id||''))};
  if(action==='search'){
@@ -141,6 +142,74 @@ async function researchMusic(payload) {
   return {results,checkedAt:new Date().toISOString(),chartUpdatedAt:chart.feed?.updated||'',total:Number(kenya.count)||results.length,limitation:'Kenya country association comes from the linked MusicBrainz record or Soundcharts Kenya directory (reviewed 16 December 2026). Popularity evidence is limited to exact artist matches in the Apple Music Kenya Top 100. Unmatched artists have no chart rank here.'};
  }
  throw Error('Choose a research action.');
+}
+
+// Spotify credentials stay within this authenticated backend.
+let spotifyAccess={token:'',expires:0};
+function spotifyError(status,message){const e=new Error(message);e.status=status;return e;}
+async function spotifyToken(force=false){
+ const id=(Deno.env.get('SPOTIFY_CLIENT_ID')||'').trim(),secret=(Deno.env.get('SPOTIFY_CLIENT_SECRET')||'').trim();
+ if(!id||!secret)throw spotifyError(503,'Save SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in this project’s Supabase Edge Function Secrets.');
+ if(!force&&spotifyAccess.token&&spotifyAccess.expires>Date.now())return spotifyAccess.token;
+ const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{authorization:'Basic '+btoa(id+':'+secret),'content-type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw spotifyError(r.status===429?429:502,r.status===429?'Spotify token requests are rate limited. Try again later.':'Spotify rejected the app credentials. Check the Client ID, Client Secret and app access in the Spotify dashboard.');
+ const data=await r.json();if(!data.access_token)throw spotifyError(502,'Spotify returned no access token.');
+ spotifyAccess={token:data.access_token,expires:Date.now()+Math.max(0,(Number(data.expires_in)||3600)-90)*1000};return spotifyAccess.token;
+}
+async function spotifyGET(path,params={},retry=true){
+ const token=await spotifyToken();
+ const r=await fetch('https://api.spotify.com/v1'+path+'?'+new URLSearchParams(params),{headers:{authorization:'Bearer '+token,accept:'application/json'},signal:AbortSignal.timeout(20000)});
+ if(r.status===401&&retry){spotifyAccess={token:'',expires:0};await spotifyToken(true);return spotifyGET(path,params,false);}
+ if(!r.ok){const retryAfter=Math.min(86400,Number(r.headers.get('retry-after'))||30);throw spotifyError(r.status===429?429:502,r.status===429?'Spotify rate limit reached. Retry after '+retryAfter+' seconds.':r.status===403?'Spotify denied this catalogue request. Check your app’s access tier and account requirements.':r.status===404?'Spotify could not find this item. Check the release or artist link.':'Spotify catalogue request failed (HTTP '+r.status+').');}
+ return r.json();
+}
+function spotifyId(value,kind='album'){
+ const raw=String(value||'').trim();if(/^[A-Za-z0-9]{22}$/.test(raw))return raw;
+ const uri=raw.match(/^spotify:(album|artist|track):([A-Za-z0-9]{22})$/);if(uri&&uri[1]===kind)return uri[2];
+ try{const u=new URL(raw),match=u.pathname.replace(/^\/intl-[a-z-]+\//i,'/').match(/^\/(album|artist|track)\/([A-Za-z0-9]{22})\/?$/);if(u.protocol==='https:'&&u.hostname==='open.spotify.com'&&match&&match[1]===kind)return match[2];}catch{}
+ throw spotifyError(400,'Enter a valid Spotify '+kind+' ID or direct link.');
+}
+const spotifyLink=(kind,id)=>'https://open.spotify.com/'+kind+'/'+id;
+function spotifyAlbumRow(a){
+ const explicitEP=/(?:\s-\s|\()EP\)?$/i.test(a.name||'');
+ const releaseType=explicitEP?'EP':a.album_type==='album'||a.album_type==='compilation'?'album':a.album_type==='single'&&Number(a.total_tracks)===1?'single':'unknown';
+ return {provider:'spotify',id:a.id,artistId:a.artists?.[0]?.id||'',artist:a.artists?.[0]?.name||'',artistCredits:(a.artists||[]).map(x=>x.name).join(', '),releaseTitle:a.name||'',releaseType,spotifyType:a.album_type||'',releaseDate:a.release_date_precision==='day'?a.release_date:'',sourceDate:a.release_date||'',datePrecision:a.release_date_precision||'',trackCount:Number(a.total_tracks)||0,url:spotifyLink('album',a.id),spotifyUrl:spotifyLink('album',a.id)};
+}
+async function spotifyRelease(value,kind='album'){
+ let id=spotifyId(value,kind);if(kind==='track'){const track=await spotifyGET('/tracks/'+id,{market:'KE'});id=track.album?.id;if(!id)throw spotifyError(502,'Spotify did not supply the track’s release.');}
+ const album=await spotifyGET('/albums/'+id,{market:'KE'}),row=spotifyAlbumRow(album),items=[];
+ let batch=album.tracks,offset=0;
+ if(!batch?.items)batch=await spotifyGET('/albums/'+id+'/tracks',{market:'KE',limit:'50',offset:'0'});
+ while(batch?.items){items.push(...batch.items);offset+=batch.items.length;if(!batch.next||!batch.items.length||items.length>=500)break;batch=await spotifyGET('/albums/'+id+'/tracks',{market:'KE',limit:'50',offset:String(offset)});}
+ const tracks=items.slice(0,500).map((t,i)=>({title:t.name||'',trackNumber:i+1,sourceTrackNumber:Number(t.track_number)||i+1,discNumber:Number(t.disc_number)||1,sourceId:t.id||'',credits:(t.artists||[]).map(a=>a.name).join(', '),features:'',url:t.id?spotifyLink('track',t.id):'',spotifyUrl:t.id?spotifyLink('track',t.id):'',isrc:t.external_ids?.isrc||''}));
+ const primaryIds=new Set((album.artists||[]).map(a=>a.id));
+ const collaborators=[...new Set(items.flatMap(t=>(t.artists||[]).filter(a=>!primaryIds.has(a.id)).map(a=>a.name)))].join(', ');
+ const uncertainty=[];if(row.releaseType==='unknown')uncertainty.push('Spotify groups this multi-track release under single and does not provide a separate EP classification. Confirm single or EP.');
+ if(!row.releaseDate)uncertainty.push('Spotify gives the release date as '+row.sourceDate+' ('+row.datePrecision+' precision). No exact date has been invented.');
+ if(row.spotifyType==='compilation')uncertainty.push('Spotify labels this release a compilation. It is grouped under Albums in LIVY.');
+ if(tracks.length<row.trackCount)uncertainty.push('Retrieved '+tracks.length+' of '+row.trackCount+' tracks.');
+ return {...row,tracks,collaborators,uncertainty,sources:[{name:'Spotify catalogue',url:row.url}],checkedAt:new Date().toISOString(),complete:tracks.length===row.trackCount};
+}
+async function spotifyResearch(payload){
+ const action=payload.action;
+ if(action==='status'){await spotifyGET('/search',{q:'Bien',type:'artist',limit:'1',market:'KE'});return {connected:true,message:'Spotify catalogue access is working.'};}
+ if(action==='release')return {draft:await spotifyRelease(payload.id,payload.kind==='track'?'track':'album')};
+ if(action==='search'){
+  const query=str(payload.query,280);if(!query)throw spotifyError(400,'Enter an artist, release title or Spotify link.');
+  if(/^https:\/\/open\.spotify\.com\//.test(query)||/^spotify:/.test(query)){
+   for(const kind of ['album','track']){let id;try{id=spotifyId(query,kind);}catch{continue;}const draft=await spotifyRelease(id,kind);return {draft,results:[],checkedAt:new Date().toISOString()};}
+   const id=spotifyId(query,'artist'),artist=await spotifyGET('/artists/'+id);return {kind:'artist',results:[{provider:'spotify',id:artist.id,name:artist.name,url:spotifyLink('artist',artist.id)}]};
+  }
+  const kind=payload.kind==='artist'?'artist':'album',offset=Math.max(0,Math.min(990,Number(payload.offset)||0));
+  const data=await spotifyGET('/search',{q:query,type:kind,limit:'10',offset:String(offset),market:'KE'}),list=kind==='artist'?data.artists:data.albums;
+  return {results:(list?.items||[]).map(x=>kind==='artist'?{provider:'spotify',id:x.id,name:x.name,url:spotifyLink('artist',x.id)}:spotifyAlbumRow(x)),nextOffset:list?.next?offset+10:null,checkedAt:new Date().toISOString()};
+ }
+ if(action==='artist'){
+  const id=spotifyId(payload.id,'artist'),results=[];let offset=0,total=0;
+  do{const data=await spotifyGET('/artists/'+id+'/albums',{include_groups:'album,single',market:'KE',limit:'50',offset:String(offset)});total=Number(data.total)||0;results.push(...(data.items||[]).map(spotifyAlbumRow));offset+=(data.items||[]).length;if(!data.next||!data.items?.length)break;}while(results.length<500);
+  return {results:results.slice(0,500),checkedAt:new Date().toISOString(),limitation:'Spotify releases available for Kenya, up to 500 entries. Appears-on collaborations and compilations are excluded from this artist lookup.'+(total>results.length?' More releases exist than this request retrieved.':'')};
+ }
+ throw spotifyError(400,'Choose a Spotify catalogue action.');
 }
 
 Deno.serve(async (req) => {
@@ -195,7 +264,7 @@ Deno.serve(async (req) => {
 
     if (mode === "research") {
       try { return response(origin, {mode, ...await researchMusic(payload)}); }
-      catch(error) { return response(origin, {error: error.message}, 502); }
+      catch(error) { return response(origin, {error: error.message}, error.status || 502); }
     }
 
     // Verify the Gemini secret only for modes that actually call Google AI.

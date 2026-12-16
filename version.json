@@ -1,5 +1,5 @@
 {
-  "version": "6.2.0",
-  "release": "LIVY 6.2 — Artist A–Z and release links",
-  "notes": "Browse artists by letter, filter releases by artist and type, expand song lists, copy Apple Music source links and save direct Spotify release links."
+  "version": "6.3.0",
+  "release": "LIVY 6.3 — Spotify catalogue connection",
+  "notes": "Select Spotify in Music research, check the connection, search artists and releases, import tracklists and attach direct Spotify links to matching catalogue records. Requires Spotify app credentials in Supabase Secrets."
 }
