@@ -212,7 +212,7 @@ function releaseQuality(){
  (issues.length?issues.slice(0,100).map(x=>'<div class="ex-entry"><div><strong>'+html(x.release.title)+'</strong><small>'+html(x.artist)+'</small><ul>'+x.missing.map(y=>'<li>'+html(y)+'</li>').join('')+'</ul></div></div>').join(''):'<p class="muted">No issues found by these limited checks.</p>')+
  '<p class="muted">Go to Music → Releases or Songs to correct the source records.</p></section>';
 }
-const countryNames={ke:'Kenya',tz:'Tanzania',ug:'Uganda',rw:'Rwanda',ng:'Nigeria',za:'South Africa',gh:'Ghana',fr:'France',gb:'United Kingdom',us:'United States'};
+const countryNames={"ke":"Kenya","tz":"Tanzania","ug":"Uganda","rw":"Rwanda","bi":"Burundi","cd":"DR Congo","cm":"Cameroon","ci":"Côte d’Ivoire","bj":"Benin","za":"South Africa","ng":"Nigeria","gh":"Ghana","sn":"Senegal","ao":"Angola","zm":"Zambia","zw":"Zimbabwe","mz":"Mozambique","bw":"Botswana","na":"Namibia","mu":"Mauritius","eg":"Egypt","ma":"Morocco","fr":"France","gb":"United Kingdom","us":"United States"};
 function intelligence(){
  return '<section class="ex-surface"><div class="ex-card-head"><h3>Apple Music Country Charts</h3><small>Official source · Timestamp required</small></div>'+
  '<p class="muted">This module requests public Apple Music most-played chart data for the selected territory. These are Apple rankings, not combined Spotify, TikTok or YouTube statistics.</p>'+
