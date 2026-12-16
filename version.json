@@ -1,5 +1,5 @@
 {
-  "version": "6.8.1",
-  "release": "LIVY 6.8.1 — Executive Suite",
-  "notes": "Executive Suite release with offline recording, automatic audio source fallback, Tracked, release notifications, device time zone, end-of-day briefing and review controls. Closed-app remote push remains unconfigured."
+  "version": "6.8.2",
+  "release": "LIVY 6.8.2 — Executive Suite installation repair",
+  "notes": "Verifies the published app shell and cache version before activation, bypasses stale HTTP cache during installation, displays installed version in the workspace and reports incomplete updates. No catalogue schema changes."
 }
