@@ -142,7 +142,7 @@ function markDone(artistId,albumId,trackId){
  let r=releaseMatch(d,item);
  if(!r){
   if(d.releases.some(x=>x.artistId===artistId&&cleanTitle(x.title)===cleanTitle(item.title)))throw Error('A similar release already exists. Review its title, date and source before recording this track.');
-  const type=/^ep$/i.test(item.kind)?'EP':/^single$/i.test(item.kind)?'single':'album';
+  const type=window.LivyCatalogueBrowser?window.LivyCatalogueBrowser.releaseCategory(item.title,item.count||item.tracks.length,d.artists.find(a=>a.id===artistId)?.name,/^ep$/i.test(item.kind)?'EP':/^single$/i.test(item.kind)?'single':'album'):/^ep$/i.test(item.kind)?'EP':/^single$/i.test(item.kind)?'single':'album';
   r={id:uid(),artistId,title:item.title.replace(/\s*[-–]\s*(single|ep)$/i,''),type,releaseDate:item.date||'',status:'uploading',dateAdded:today(),trackCount:Math.max(item.count||1,item.tracks.length),uploadStatus:'not uploaded',uploadDate:'',appleCollectionId:item.id,sourceUrl:item.url||''};
   d.releases.push(r);log(d,'Added','releases',r.title,'From verified Apple Music catalogue');
  }else{r.appleCollectionId=item.id;r.sourceUrl=r.sourceUrl||item.url;r.trackCount=Math.max(trackCount(r,d),item.count||0,item.tracks.length);}
