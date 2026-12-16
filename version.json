@@ -1,5 +1,5 @@
 {
-  "version": "6.6.4",
-  "release": "LIVY 6.6.4 — Computer audio recognition",
-  "notes": "Recognise songs playing from a shared browser tab or supported computer audio source, or microphone. Audio-only WAV capture, silence detection, cancellation and simplified recognition controls. Browser sharing permission required; no screen images are sent."
+  "version": "6.7.0",
+  "release": "LIVY 6.7 — Offline workspace",
+  "notes": "Opt-in trusted-device offline reopening, local work queue, automatic reconnect sync, conservative three-way workspace merge, conflict backup, offline charts and saved Radar snapshot. Live searches, recognition, AI and Radar changes still require internet."
 }
