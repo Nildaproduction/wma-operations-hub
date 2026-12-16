@@ -1,5 +1,5 @@
 {
-  "version": "6.5.5",
-  "release": "LIVY 6.5.5 — Recent releases",
-  "notes": "Recent releases from 16 December 2026 appear inside monitored artist cards. Live Apple Music checks add new discoveries to the existing upload queue; saved detections from connected platforms appear separately. Older discography remains available."
+  "version": "6.5.6",
+  "release": "LIVY 6.5.6 — Recent releases and YouTube monitoring",
+  "notes": "Recent releases from 16 December 2026, live Apple Music discovery and upload queue, saved Spotify detections, and optional confirmed YouTube channel feeds in scheduled scans. YouTube videos are review leads, not automatic song records. Older discography retained."
 }
