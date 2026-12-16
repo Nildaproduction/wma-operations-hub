@@ -1,5 +1,5 @@
 {
-  "version": "6.5.6",
-  "release": "LIVY 6.5.6 — Recent releases and YouTube monitoring",
-  "notes": "Recent releases from 16 December 2026, live Apple Music discovery and upload queue, saved Spotify detections, and optional confirmed YouTube channel feeds in scheduled scans. YouTube videos are review leads, not automatic song records. Older discography retained."
+  "version": "6.6.0",
+  "release": "LIVY 6.6 — Music Intelligence",
+  "notes": "Catalogue metrics, Apple chart fetching, YouTube and TikTok source links and CSV/TSV chart snapshots, official Shazam recognition handoff, persistent categorised song discovery inbox, and Apple Music metadata matching. Live YouTube/TikTok feeds and embedded Shazam recognition are not enabled."
 }
