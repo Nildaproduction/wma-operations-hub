@@ -1,5 +1,5 @@
 {
-  "version": "6.7.1",
-  "release": "LIVY 6.7.1 — LIVY Listen",
-  "notes": "Original animated LIVY recognition logo as a single tap-to-listen button, remembered audio source, recording progress and live audio meter, higher-quality WAV, and simplified recognition interface. Browser permissions and AudD matching still required."
+  "version": "6.8.0",
+  "release": "LIVY 6.8 — Executive Suite",
+  "notes": "New offline Executive Suite, automatic device clock, monitored release inbox and dashboard, one-tap audio source fallback, offline audio queue, Tracked history, review categories, and seven notification preferences. Device notifications while open; closed-app remote push not configured."
 }
