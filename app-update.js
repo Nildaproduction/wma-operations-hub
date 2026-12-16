@@ -2,7 +2,7 @@
    Background checks remain silent unless a newer published version exists. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '6.8.5';
+  const CURRENT_VERSION = '6.8.6';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -45,7 +45,7 @@
   const isSafe = () => {
     // Existing application-scope bindings in index.html. Prevent reloads
     // during catalogue edits or Supabase synchronisation conflicts.
-    try { return typeof dirty === 'undefined' || (!dirty && !busy && !conflict); }
+    try { return typeof canReloadWorkspace==='function'?canReloadWorkspace():typeof dirty==='undefined'||(!dirty&&!busy&&!conflict); }
     catch { return false; }
   };
   const checkForUpdates = async ({ manual = false } = {}) => {
@@ -110,7 +110,7 @@
   const apply = async () => {
     if (applying || !targetVersion) return;
     if (!isSafe()) {
-      setBanner('You have unsynced changes. Select Sync now and wait for "Synced" before updating.');
+      setBanner('Finish active edits or recording, then retry. Saved offline work does not prevent an update.');
       return;
     }
     applying = true;
