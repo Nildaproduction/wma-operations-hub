@@ -326,6 +326,7 @@ function health(){
 }
 function renderExecutive(){
  if(page!=='executive')return;
+ if(section==='intelligence'&&window.LivyIntelligence){section='overview';page='analytics';query='';render();return;}
  const v=$('view');if(!v)return;
  const sections={
   overview:overview,inbox:()=>board('inbox'),targets:()=>board('targets'),partnerships:()=>board('partnerships'),
@@ -337,7 +338,7 @@ function renderExecutive(){
  nav.map(([id,label])=>'<button type="button" data-ex-tab="'+id+'" class="'+(section===id?'active':'')+'">'+html(label)+'</button>').join('')+
  '</div>'+(sections[section]||overview)()+'</div>';
  v.querySelectorAll('[data-ex-tab]').forEach(b=>b.onclick=()=>{
-  section=b.dataset.exTab;filter='All';edit=null;renderExecutive()
+  section=b.dataset.exTab;filter='All';edit=null;if(section==='intelligence'&&window.LivyIntelligence){section='overview';page='analytics';query='';render();return;}renderExecutive()
  });
  const meet=$('exMeet');if(meet)meet.onclick=()=>{if(window.LivyMeetingRoom)window.LivyMeetingRoom.open();else alert('Meeting Room unavailable.');};
  if(datasets[section])bindBoard(section);
