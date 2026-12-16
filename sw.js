@@ -1,12 +1,25 @@
 /* LIVY PWA worker. Increment CACHE_VERSION with each public release. */
-const CACHE_VERSION = 'wma-cloud-v43';
+const CACHE_VERSION = 'wma-cloud-v44';
+const RELEASE_VERSION = '6.8.2';
 const ASSETS = ['./', './index.html', './terms.html', './privacy.html', './app-update.js', './livy-operations.js', './livy-ai-gemini.js', './livy-meeting-room.js', './livy-executive.js', './livy-research.js', './livy-catalogue-browser.js', './livy-upload-queue.js', './livy-playlist-scanner.js', './livy-playlist-recs.js', './livy-media-assets.js', './livy-intelligence.js', './livy-audio-queue.js', './livy-suite.js', './livy-office.svg', './livy-glass.css', './radar-ui.js', './manifest.json', './version.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_VERSION).then(cache => cache.addAll(ASSETS)));
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE_VERSION);
+    // Request the current published bytes, not the browser's HTTP cache.
+    // Check the complete shell before allowing activation.
+    try {
+      await cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
+      const index=await cache.match('./index.html'),root=await cache.match('./'),updater=await cache.match('./app-update.js'),manifest=await cache.match('./version.json');
+      const [html,rootHTML,js,meta]=await Promise.all([index.text(),root.text(),updater.text(),manifest.json()]);
+      const marker='name="livy-release" content="'+RELEASE_VERSION+'"';
+      if(!html.includes(marker)||!rootHTML.includes(marker)||!js.includes("CURRENT_VERSION = '"+RELEASE_VERSION+"'")||meta.version!==RELEASE_VERSION)throw Error('Published files have mixed release versions. Retry after deployment completes.');
+    } catch(error){await caches.delete(CACHE_VERSION);throw error;}
+  })());
   // Updates remain waiting until the user presses Install update.
 });
 self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'LIVY_SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'LIVY_GET_VERSION') event.ports[0]?.postMessage({version:RELEASE_VERSION,cache:CACHE_VERSION});
+  if (event.data?.type === 'LIVY_SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(names => Promise.all(
