@@ -2,7 +2,7 @@
    Background checks remain silent unless a newer published version exists. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '6.7.1';
+  const CURRENT_VERSION = '6.8.0';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -66,6 +66,7 @@
       if (compare(latest, CURRENT_VERSION) > 0) {
         if (targetVersion !== latest) dismissedVersion = '';
         targetVersion = latest;
+        window.LivySuite?.publish('update','update:'+latest,'LIVY update available','Version '+latest+' is ready to install.','update');
         if (manual || dismissedVersion !== latest) {
           button.hidden = false;
           button.disabled = false;
