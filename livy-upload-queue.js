@@ -60,7 +60,7 @@ function reconcileQueue(d){
   const a=d.artists.find(a=>a.id===id), remaining=a?groupItems(d,id):[], existing=groupTask(d,id);
   const label=a?'Should add music — '+a.name:'Apple Music upload task';
   if(remaining.length){
-   if(!existing)d.tasks.push({id:uid(),task:label,autoKey:taskPrefix+id,artistId:id,dateAdded:today(),dueDate:'',priority:'medium',status:'pending',dateCompleted:''});
+   if(!existing)d.tasks.push({id:'auto:'+taskPrefix+id,task:label,autoKey:taskPrefix+id,artistId:id,dateAdded:today(),dueDate:'',priority:'medium',status:'pending',dateCompleted:''});
    else {existing.task=label;existing.status='pending';existing.dateCompleted='';}
    const generic=d.tasks.find(t=>t.autoKey==='zero-upload:'+id);
    if(generic&&generic.status!=='done'){generic.status='done';generic.dateCompleted=today();}
