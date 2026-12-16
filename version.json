@@ -1,5 +1,5 @@
 {
-  "version": "6.3.0",
-  "release": "LIVY 6.3 — Spotify catalogue connection",
-  "notes": "Select Spotify in Music research, check the connection, search artists and releases, import tracklists and attach direct Spotify links to matching catalogue records. Requires Spotify app credentials in Supabase Secrets."
+  "version": "6.4.0",
+  "release": "LIVY 6.4 — Artist upload queue",
+  "notes": "Verified Apple Music detections become artist-level Should add music tasks. Open releases, load songs, and confirm WMA uploads; confirmed songs and releases are saved together. Complete ordinary tasks directly in daily briefings."
 }
