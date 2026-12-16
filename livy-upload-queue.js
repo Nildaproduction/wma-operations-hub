@@ -9,19 +9,38 @@ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?String(s):'';
 const appleURL=s=>{try{const u=new URL(s);return u.protocol==='https:'&&['music.apple.com','itunes.apple.com'].includes(u.hostname)?u.href:''}catch{return ''}};
 const artistExists=(d,id)=>d.artists.some(a=>String(a.id)===String(id));
 const appleID=s=>/^\d+$/.test(String(s||''))?String(s):'';
+function collectionID(r){if(r.appleCollectionId)return String(r.appleCollectionId);try{const u=new URL(r.sourceUrl);if(appleURL(r.sourceUrl)&&u.pathname.includes('/album/'))return u.pathname.split('/').pop().replace(/^id/,'');}catch{}return '';}
+function matchingTrackNames(d,r,item){
+ const songs=d.songs.filter(s=>s.releaseId===r.id),tracks=item.tracks||[];
+ return tracks.length>0&&songs.every(s=>tracks.some(t=>normTitle(t.title)===normTitle(s.title)&&Number(t.number)===Number(s.trackNumber)));
+}
+function sameEdition(a,b){
+ if(a.artistId!==b.artistId||cleanTitle(a.title)!==cleanTitle(b.title))return false;
+ if(String(a.id)===String(b.id))return true;
+ if(!a.complete||!b.complete||!a.tracks?.length||a.tracks.length!==b.tracks?.length||!a.date||a.date!==b.date)return false;
+ return a.tracks.every((t,i)=>normTitle(t.title)===normTitle(b.tracks[i].title)&&Number(t.number)===Number(b.tracks[i].number));
+}
 function releaseMatch(d,item){
  const candidates=d.releases.filter(r=>r.artistId===item.artistId);
- const exact=candidates.filter(r=>String(r.appleCollectionId||'')===item.id || (r.sourceUrl&&appleURL(r.sourceUrl)&&new URL(r.sourceUrl).pathname.split('/').pop()===item.id));
+ const exact=candidates.filter(r=>collectionID(r)===String(item.id));
  if(exact.length===1)return exact[0];if(exact.length>1)return null;
- const names=candidates.filter(r=>!r.appleCollectionId&&cleanTitle(r.title)===cleanTitle(item.title)&&(!r.releaseDate||!item.date||r.releaseDate===item.date));
- return names.length===1?names[0]:null;
+ const equivalent=candidates.filter(r=>collectionID(r)&&items(d).some(x=>String(x.id)===collectionID(r)&&sameEdition(x,item)));
+ if(equivalent.length===1)return equivalent[0];if(equivalent.length>1)return null;
+ // A manually entered date is not authoritative. Only adopt an unlinked record if
+ // the artist/title match uniquely and existing tracks and verified dates agree.
+ const names=candidates.filter(r=>!collectionID(r)&&cleanTitle(r.title)===cleanTitle(item.title)&&(!r.appleReleaseDate||!item.date||r.appleReleaseDate===item.date));
+ if(names.length!==1)return null;
+ const r=names[0],songs=d.songs.filter(s=>s.releaseId===r.id);
+ if(songs.length&&!matchingTrackNames(d,r,item))return null;
+ if(!songs.length&&Number(r.trackCount)>0&&Number(item.count)>0&&Number(r.trackCount)!==Number(item.count))return null;
+ return r;
 }
 function songMatch(d,r,t){
  if(!r)return null;
  const songs=d.songs.filter(s=>s.releaseId===r.id);
- const exact=songs.filter(s=>t.id&&String(s.appleTrackId||'')===t.id);
+ const exact=songs.filter(s=>t.id&&String(s.appleTrackId||'')===String(t.id));
  if(exact.length===1)return exact[0];if(exact.length>1)return null;
- const names=songs.filter(s=>!s.appleTrackId&&normTitle(s.title)===normTitle(t.title)&&Number(s.trackNumber)===Number(t.number));
+ const names=songs.filter(s=>normTitle(s.title)===normTitle(t.title)&&Number(s.trackNumber)===Number(t.number));
  return names.length===1?names[0]:null;
 }
 function trackDone(d,item,t){const r=releaseMatch(d,item);return !!r&&(r.uploadStatus==='uploaded'||songMatch(d,r,t)?.uploadStatus==='uploaded');}
@@ -83,7 +102,7 @@ async function refreshQueue(force=false){
    }
   }
   reconcileQueue(d);if(JSON.stringify(d)!==before)save(d);
-  lastRadarCheck=Date.now();queueNotice='';
+  lastRadarCheck=Date.now();
  }catch(e){queueNotice='Apple Music task refresh: '+e.message;}
  finally{queueLoading=false;if(session?.user.id===user){if(page==='tasks'||page==='artist')render();if($('briefing')?.open)drawBriefControls();}}
 }
@@ -135,17 +154,19 @@ async function fetchTracks(item){
  finally{loads.delete(key);if(session?.user.id===user&&(page==='tasks'||page==='artist'))render();}
 }
 function markDone(artistId,albumId,trackId){
- if(conflict)throw Error('Resolve sync conflict before marking uploads.');
+ if(!session)throw Error('Sign in before confirming an upload.');
+ if(conflict)throw Error('Sync conflict: export a JSON backup and resolve the conflict before confirming uploads.');
  const d=clone(),item=items(d).find(x=>x.artistId===artistId&&x.id===albumId),t=item?.tracks?.find(x=>x.id===trackId);
  if(!item||!t||!artistExists(d,artistId))throw Error('Track is no longer available. Refresh the catalogue.');
- if(trackDone(d,item,t))return;
+ if(trackDone(d,item,t)){queueNotice=t.title+' is already recorded as uploaded.';render();return;}
  let r=releaseMatch(d,item);
  if(!r){
   if(d.releases.some(x=>x.artistId===artistId&&cleanTitle(x.title)===cleanTitle(item.title)))throw Error('A similar release already exists. Review its title, date and source before recording this track.');
   const type=window.LivyCatalogueBrowser?window.LivyCatalogueBrowser.releaseCategory(item.title,item.count||item.tracks.length,d.artists.find(a=>a.id===artistId)?.name,/^ep$/i.test(item.kind)?'EP':/^single$/i.test(item.kind)?'single':'album'):/^ep$/i.test(item.kind)?'EP':/^single$/i.test(item.kind)?'single':'album';
   r={id:uid(),artistId,title:item.title.replace(/\s*[-–]\s*(single|ep)$/i,''),type,releaseDate:item.date||'',status:'uploading',dateAdded:today(),trackCount:Math.max(item.count||1,item.tracks.length),uploadStatus:'not uploaded',uploadDate:'',appleCollectionId:item.id,sourceUrl:item.url||''};
   d.releases.push(r);log(d,'Added','releases',r.title,'From verified Apple Music catalogue');
- }else{r.appleCollectionId=item.id;r.sourceUrl=r.sourceUrl||item.url;r.trackCount=Math.max(trackCount(r,d),item.count||0,item.tracks.length);}
+ }else{r.appleCollectionId=r.appleCollectionId||item.id;r.sourceUrl=r.sourceUrl||item.url||'';r.trackCount=Math.max(trackCount(r,d),item.count||0,item.tracks.length);}
+ if(window.LivyCatalogueBrowser)r.type=window.LivyCatalogueBrowser.releaseCategory(item.title,item.count||item.tracks.length,d.artists.find(a=>a.id===artistId)?.name,r.type);
  if(item.date){r.releaseDate=item.date;r.appleReleaseDate=item.date;}
  let s=songMatch(d,r,t);
  if(!s){
@@ -153,20 +174,20 @@ function markDone(artistId,albumId,trackId){
   s={id:uid(),releaseId:r.id,title:t.title,trackNumber:t.number,features:'',creditedArtists:t.credits,dateAdded:today(),appleTrackId:t.id,sourceUrl:t.url||''};
   d.songs.push(s);
  }
- s.appleTrackId=t.id;s.sourceUrl=s.sourceUrl||t.url;s.uploadStatus='uploaded';s.uploadDate=today();s.dateAdded=s.uploadDate;
+ s.appleTrackId=s.appleTrackId||t.id;s.sourceUrl=s.sourceUrl||t.url||'';s.uploadStatus='uploaded';s.uploadDate=today();s.dateAdded=s.uploadDate;
  const dates=d.songs.filter(s=>s.releaseId===r.id&&s.uploadStatus==='uploaded'&&s.uploadDate).map(s=>s.uploadDate).sort();r.dateAdded=dates[0]||today();
  const full=item.complete&&item.tracks.length>=Number(r.trackCount)&&item.tracks.every(t=>songMatch(d,r,t)?.uploadStatus==='uploaded');
  r.uploadStatus=full?'uploaded':'not uploaded';r.uploadDate=full?today():'';if(full)r.status='live';
  const a=d.artists.find(a=>a.id===artistId);if(a.status==='contacted'||a.status==='profile created')a.status='uploading';
  log(d,'Completed','songs',s.title,'Manually confirmed added to WMA · Apple Music track '+t.id);
- reconcileAutoTasks(d);save(d);queueNotice='Saved '+s.title+' to Songs and Releases.';render();if($('briefing')?.open)drawBriefControls();
+ reconcileAutoTasks(d);weeklyFollowups(d);save(d);queueNotice='✓ '+s.title+' saved to Songs and Releases. '+(full?'Release complete.':'Remaining tracks stay pending.')+' Syncing changes…';render();if($('briefing')?.open)drawBriefControls();
 }
 function albumMarkup(item){
  const key=item.artistId+':'+item.id,pending=(item.tracks||[]).filter(t=>!trackDone(db,item,t));
  return '<details class="panel" data-upload-album="'+esc(key)+'"'+(openedAlbums.has(key)?' open':'')+'><summary><strong>'+esc(item.title)+'</strong> · '+esc(item.kind||'Release')+' · '+(item.tracks?.length?pending.length+' pending tracks':'track list not loaded')+'</summary>'+
  (item.url?'<p><a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">Open Apple Music release</a></p>':'')+
  '<button type="button" data-upload-tracks="'+esc(key)+'"'+(loads.has(key)?' disabled':'')+'>'+(loads.has(key)?'Loading…':item.tracks?.length?'Refresh track list':'Load songs')+'</button>'+
- (item.tracks?.length?'<p class="muted">'+(item.complete?'':'Partial track list. ')+(item.tracks.length-pending.length)+' of '+item.tracks.length+' loaded tracks recorded as added.</p>'+pending.map(t=>'<div class="panel"><strong>'+esc(t.title)+'</strong><p class="muted">Track '+t.number+' · '+esc(t.credits)+'</p>'+(t.url?'<a href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Apple Music</a> ':'')+'<button type="button" class="primary" data-upload-done="'+esc(key+':'+t.id)+'">Done · Added to WMA</button></div>').join(''):'<p>Load the track list to confirm individual songs.</p>')+'</details>';
+ (item.tracks?.length?'<p class="muted">'+(item.complete?'':'Partial track list. ')+(item.tracks.length-pending.length)+' of '+item.tracks.length+' loaded tracks recorded as added.</p>'+pending.map(t=>'<div class="panel"><strong>'+esc(t.title)+'</strong><p class="muted">Track '+t.number+' · '+esc(t.credits)+'</p>'+(t.url?'<a href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Apple Music</a> ':'')+'<button type="button" class="primary" data-upload-done="'+esc(key+':'+t.id)+'">Done · Added to WMA</button><p data-upload-feedback="'+esc(key+':'+t.id)+'" role="status" aria-live="polite"></p></div>').join(''):'<p>Load the track list to confirm individual songs.</p>')+'</details>';
 }
 function groupMarkup(id){
  const a=db.artists.find(x=>x.id===id),remaining=groupItems(db,id);
@@ -180,7 +201,7 @@ function drawQueue(){
  const groups=db.artists.filter(a=>groupItems(db,a.id).length).map(a=>a.id);
  const unscanned=db.artists.filter(a=>verifiedArtists.has(String(a.id))&&!items(db).some(x=>x.artistId===a.id));
  const markup=page==='artist'?groupMarkup(selected):groups.map(groupMarkup).join('');
- section.innerHTML='<h3>Should add music</h3><p class="muted">Verified Apple Music catalogue. Mark Done only after actually adding the song to WMA; metadata is saved, not audio uploaded.</p><div class="tools"><button type="button" data-upload-refresh>Refresh detected releases</button></div><p role="status">'+esc(queueNotice)+'</p>'+(markup||'<p>No outstanding discovered releases.</p>')+(page==='tasks'&&unscanned.length?'<h4>Verified artists awaiting catalogue check</h4>'+unscanned.map(a=>'<p>'+esc(a.name)+' <button data-upload-scan="'+esc(a.id)+'">Refresh Apple Music catalogue</button></p>').join(''):'');
+ section.innerHTML='<h3>Should add music</h3><p class="muted">Verified Apple Music catalogue. Mark Done only after actually adding the song to WMA; metadata is saved, not audio uploaded.</p><div class="tools"><button type="button" data-upload-refresh>Refresh detected releases</button></div><p role="status" aria-live="polite">'+esc(queueNotice)+'</p>'+(markup||'<p>No outstanding discovered releases.</p>')+(page==='tasks'&&unscanned.length?'<h4>Verified artists awaiting catalogue check</h4>'+unscanned.map(a=>'<p>'+esc(a.name)+' <button data-upload-scan="'+esc(a.id)+'">Refresh Apple Music catalogue</button></p>').join(''):'');
  view.prepend(section);
  section.querySelectorAll('[data-upload-artist]').forEach(el=>el.ontoggle=()=>{if(el.open)openedArtists.add(el.dataset.uploadArtist);else openedArtists.delete(el.dataset.uploadArtist);});
  section.querySelectorAll('[data-upload-album]').forEach(el=>el.ontoggle=()=>{const key=el.dataset.uploadAlbum;if(el.open){openedAlbums.add(key);const [id,album]=key.split(':');const item=items(db).find(x=>x.artistId===id&&x.id===album);if(item&&!item.tracks?.length&&!loads.has(key))void fetchTracks(item);}else openedAlbums.delete(key);});
@@ -190,7 +211,7 @@ function drawQueue(){
    if(b.hasAttribute('data-upload-refresh')){b.disabled=true;await refreshQueue(true);}
    if(b.dataset.uploadScan)await scanArtist(b.dataset.uploadScan,b);
    if(b.dataset.uploadTracks){const [id,album]=b.dataset.uploadTracks.split(':');const item=items(db).find(x=>x.artistId===id&&x.id===album);if(item)await fetchTracks(item);}
-   if(b.dataset.uploadDone){const [id,album,track]=b.dataset.uploadDone.split(':');markDone(id,album,track);}
+   if(b.dataset.uploadDone){const [id,album,track]=b.dataset.uploadDone.split(':');b.disabled=true;b.textContent='Saving…';try{markDone(id,album,track);}catch(error){queueNotice=error.message;const feedback=b.parentElement.querySelector('[data-upload-feedback]');if(feedback)feedback.textContent='Not saved: '+error.message;const notice=section.querySelector('[role=status]');if(notice)notice.textContent=queueNotice;}finally{if(b.isConnected){b.disabled=false;b.textContent='Done · Added to WMA';}}}
   }catch(error){queueNotice=error.message;render();}
  };
  if(page==='tasks'){
