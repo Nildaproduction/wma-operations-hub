@@ -84,7 +84,7 @@ function mergeAlbum(d,artistId,appleArtistId,album){
 let verifiedArtists=new Set();
 let queueLoading=false,lastRadarCheck=0,queueNotice='',openedArtists=new Set(),openedAlbums=new Set(),loads=new Set();
 async function refreshQueue(force=false){
- if(!session||conflict||queueLoading||typeof loadRadar!=='function'||(!force&&Date.now()-lastRadarCheck<60000))return;
+ if(!session||navigator.onLine===false||conflict||queueLoading||typeof loadRadar!=='function'||(!force&&Date.now()-lastRadarCheck<60000))return;
  queueLoading=true;lastRadarCheck=Date.now();const user=session.user.id;
  try{
   const radar=await loadRadar();if(!session||session.user.id!==user||conflict)return;
