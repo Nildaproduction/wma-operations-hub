@@ -74,9 +74,9 @@ function mergeAlbum(d,artistId,appleArtistId,album){
  if(!artistExists(d,artistId)||!appleID(album.id))return;
  const list=d[queueKey]||(d[queueKey]=[]);
  const old=list.find(x=>x.artistId===artistId&&x.id===String(album.id));
- const next={artistId,appleArtistId:String(appleArtistId),id:String(album.id),title:String(album.title||'Untitled'),date:validDate(album.date),kind:String(album.kind||''),count:Number(album.count)||0,url:appleURL(album.url),storefront:album.storefront||'KE'};
+ const next={artistId,appleArtistId:String(appleArtistId),id:String(album.id),title:String(album.title||'Untitled'),date:validDate(album.date),kind:String(album.kind||''),count:Number(album.count)||0,url:appleURL(album.url),artwork:album.artwork||'',storefront:album.storefront||'KE'};
  if(old){
-  const merged={...old,...next,count:next.count||old.count||0,kind:next.kind&&next.kind!=='Release'?next.kind:old.kind||next.kind,url:next.url||old.url,date:next.date||old.date,storefront:old.storefront||next.storefront};
+  const merged={...old,...next,count:next.count||old.count||0,kind:next.kind&&next.kind!=='Release'?next.kind:old.kind||next.kind,url:next.url||old.url,artwork:next.artwork||old.artwork||'',date:next.date||old.date,storefront:old.storefront||next.storefront};
   if(old.appleArtistId!==next.appleArtistId){merged.tracks=[];merged.complete=false;}
   Object.assign(old,merged);
  }else list.push({...next,tracks:[],complete:false});
@@ -102,6 +102,7 @@ async function refreshQueue(force=false){
    }
   }
   reconcileQueue(d);if(JSON.stringify(d)!==before)save(d);
+  window.LivySuite?.ingest(radar);
   lastRadarCheck=Date.now();
  }catch(e){queueNotice='Apple Music task refresh: '+e.message;}
  finally{queueLoading=false;if(session?.user.id===user){if(page==='tasks'||page==='artist')render();if($('briefing')?.open)drawBriefControls();}}
@@ -146,7 +147,7 @@ async function fetchTracks(item){
   if(!tracks.length)throw Error('Apple Music did not return a track list.');
   const d=clone(),target=items(d).find(x=>x.artistId===item.artistId&&x.id===item.id);
   if(!target||target.appleArtistId!==item.appleArtistId)return;
-  target.tracks=tracks;target.count=Math.max(Number(album.trackCount)||0,tracks.length);target.complete=tracks.length>=target.count;
+  target.artwork=album.artworkUrl100||target.artwork||'';target.tracks=tracks;target.count=Math.max(Number(album.trackCount)||0,tracks.length);target.complete=tracks.length>=target.count;
   target.title=String(album.collectionName||target.title);target.url=appleURL(album.collectionViewUrl)||target.url;target.date=validDate(String(album.releaseDate||'').slice(0,10))||target.date;
   if(/[-–]\s*EP$/i.test(target.title))target.kind='EP';else if(/[-–]\s*Single$/i.test(target.title)||target.count===1)target.kind='Single';else if(!/^(single|ep|album)$/i.test(target.kind))target.kind='Album';
   save(d);queueNotice=target.complete?'Track list loaded.':'Partial track list; refresh before completing the release.';
@@ -254,7 +255,8 @@ async function addRecent(watch,albums){
  for(const album of albums)mergeAlbum(d,String(watch.catalogue_id),String(watch.apple),{...album,count:album.tracks,kind:album.tracks===1?'Single':album.kind});
  reconcileQueue(d);
  if(JSON.stringify(d)!==before)save(d);
+ window.LivySuite?.ingest(radar);
  return albums.length;
 }
-window.LivyUploadQueue={refresh:()=>refreshQueue(true),addRecent};
+window.LivyUploadQueue={refresh:()=>refreshQueue(true),addRecent,openGroup,openRelease:(id,album)=>{openedAlbums.add(id+':'+album);openGroup(id);const item=items(db).find(x=>x.artistId===id&&x.id===album);if(item&&!item.tracks?.length&&navigator.onLine!==false)void fetchTracks(item);}};
 })();
