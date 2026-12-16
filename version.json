@@ -1,5 +1,5 @@
 {
-  "version": "6.4.0",
-  "release": "LIVY 6.4 — Artist upload queue",
-  "notes": "Verified Apple Music detections become artist-level Should add music tasks. Open releases, load songs, and confirm WMA uploads; confirmed songs and releases are saved together. Complete ordinary tasks directly in daily briefings."
+  "version": "6.4.1",
+  "release": "LIVY 6.4.1 — Update notification fix",
+  "notes": "Synchronises the installed version with the published version, waits for service worker installation, and prevents repeated update prompts for the same installed release."
 }
