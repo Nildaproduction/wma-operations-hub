@@ -1,5 +1,5 @@
 {
-  "version": "6.8.2",
-  "release": "LIVY 6.8.2 — Executive Suite installation repair",
-  "notes": "Verifies the published app shell and cache version before activation, bypasses stale HTTP cache during installation, displays installed version in the workspace and reports incomplete updates. No catalogue schema changes."
+  "version": "6.8.3",
+  "release": "LIVY 6.8.3 — One-tap microphone recognition",
+  "notes": "Microphone is the default recognition source, without a screen-sharing picker. Computer audio is optional. Live identification status and matched song result, immediate priority for newly recorded samples, preserved offline queue and clear retry errors."
 }
