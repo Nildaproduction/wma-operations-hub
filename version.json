@@ -1,5 +1,5 @@
 {
-  "version": "6.6.1",
-  "release": "LIVY 6.6.1 — In-app discovery connections",
-  "notes": "Unified Music Intelligence, automatic chart fetch on opening or selecting a source, server-side YouTube and TikTok connectors requiring credentials, and opt-in microphone song recognition via AudD. No credentials are bundled. Live feeds require setup."
+  "version": "6.6.2",
+  "release": "LIVY 6.6.2 — Expanded country charts",
+  "notes": "Adds WMA countries and additional African markets to Music Intelligence. Apple chart backend tries alternate official public feed endpoints, up to 100 tracks, verifies territory when supplied, and reports unavailable country charts without substitution."
 }
