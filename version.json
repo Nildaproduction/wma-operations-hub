@@ -1,5 +1,5 @@
 {
-  "version": "6.8.0",
-  "release": "LIVY 6.8 — Executive Suite",
-  "notes": "New offline Executive Suite, automatic device clock, monitored release inbox and dashboard, one-tap audio source fallback, offline audio queue, Tracked history, review categories, and seven notification preferences. Device notifications while open; closed-app remote push not configured."
+  "version": "6.8.1",
+  "release": "LIVY 6.8.1 — Executive Suite",
+  "notes": "Executive Suite release with offline recording, automatic audio source fallback, Tracked, release notifications, device time zone, end-of-day briefing and review controls. Closed-app remote push remains unconfigured."
 }
