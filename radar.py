@@ -14,6 +14,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from email.message import EmailMessage
 from difflib import SequenceMatcher
 
@@ -732,6 +733,39 @@ def save_workspace_tasks(user_id, headers, original, tasks):
         raise RuntimeError("Catalogue changed during scan; new review tasks were not saved")
 
 
+RECENT_RELEASE_START = "2026-12-16"
+
+def youtube_uploads(watch, today):
+    channel = str(watch.get("youtube_channel_id", ""))
+    if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", channel):
+        return []
+    url = "https://www.youtube.com/feeds/videos.xml?" + urllib.parse.urlencode({"channel_id": channel})
+    req = urllib.request.Request(url, headers={"User-Agent": "LIVY Release Radar/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as response:
+        raw = response.read(2_000_001)
+    if len(raw) > 2_000_000:
+        raise RuntimeError("YouTube feed is too large")
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015", "media": "http://search.yahoo.com/mrss/"}
+    root = ET.fromstring(raw)
+    found = []
+    for entry in root.findall("a:entry", ns):
+        video_id = entry.findtext("yt:videoId", "", ns)
+        owner = entry.findtext("yt:channelId", "", ns)
+        date = entry.findtext("a:published", "", ns)[:10]
+        title = entry.findtext("a:title", "", ns).strip()
+        if owner != channel or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) or not title:
+            continue
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) or not RECENT_RELEASE_START <= date <= today:
+            continue
+        thumb = entry.find("media:group/media:thumbnail", ns)
+        found.append({"id": "youtube:" + video_id, "key": "youtube:" + video_id + ":" + str(watch.get("catalogue_id", "")),
+                      "platform_id": video_id, "catalogue_id": str(watch.get("catalogue_id", "")), "artist": watch.get("name", ""),
+                      "title": title, "date": date, "source": "YouTube", "sources": ["YouTube"],
+                      "url": "https://www.youtube.com/watch?v=" + video_id, "kind": "Video upload — review",
+                      "artwork": thumb.get("url", "") if thumb is not None else "", "songs": [],
+                      "status": "Awaiting review", "notification_status": "not_required"})
+    return found
+
 def scan(test_email=False):
     if test_email:
         send_email(compose_email([], [], test=True), os.environ.get("GMAIL_APP_PASSWORD", ""))
@@ -795,7 +829,17 @@ def scan(test_email=False):
     releases, new_releases, tasks, errors = detect_releases(
         catalogue, watchlist, radar, workspace, spotify_token, now, newly_added
     )
+    # Channel uploads are leads, not confirmed audio releases.
+    video_keys = {item.get('key') for item in releases}
     for watch in watchlist:
+        if watch.get('youtube_channel_id'):
+            try:
+                for item in youtube_uploads(watch, (now + dt.timedelta(hours=3)).date().isoformat()):
+                    if item['key'] not in video_keys:
+                        releases.append(item)
+                        video_keys.add(item['key'])
+            except Exception as error:
+                errors.append(f"YouTube · {watch.get('name', '')}: {error}")
         watch.pop("baseline_pending", None)
     all_errors = platform_errors + errors
     updated = {
