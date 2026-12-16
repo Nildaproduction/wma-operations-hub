@@ -523,7 +523,7 @@ function appleAlbumCard(album) {
     '<div class="radar-asset-tools"><button type="button" data-media-cover data-media-album="'+esc(album.title)+'" data-media-artwork="'+esc(album.artwork||'')+'">Export authorised 3000 × 3000 cover</button>'+link+'</div></div></details>';
 }
 function bindDiscographyTrackToggles(container) {
-  container.addEventListener('click',event=>{
+  if(!container.dataset.mediaBound){container.dataset.mediaBound='true';container.addEventListener('click',event=>{
     const trigger=event.target.closest('[data-media-track],[data-media-cover]');
     if(!trigger||!container.contains(trigger))return;
     const media=window.LivyMediaAssets;
@@ -545,7 +545,7 @@ function bindDiscographyTrackToggles(container) {
         source:'Apple Music catalogue metadata'
       });
     }
-  });
+  });}
   container.querySelectorAll('details[data-tracklist]').forEach(details => {
     details.addEventListener('toggle', async () => {
       if (!details.open) return;
@@ -579,7 +579,6 @@ function bindDiscographyTrackToggles(container) {
   });
 }
 const RECENT_RELEASE_START='2026-12-16';
-const recentDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))&&String(d)>=RECENT_RELEASE_START&&String(d)<=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('/').join('-');
 function recentArtistReleases(watch,albums,todayISO){
  const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))&&d>=RECENT_RELEASE_START&&d<=todayISO;
  const apples=albums.filter(a=>valid(a.date));
@@ -592,7 +591,7 @@ function recentMarkup(watch,albums){
  const {apples,saved}=recentArtistReleases(watch,albums,nairobiDate());
  return '<section class="panel radar-recent"><div class="tools"><h3>Recent releases</h3><button type="button" data-radar-recent-refresh>Check for new music</button></div><p class="muted">Released from 16 Dec 2026 · newest first. Apple Music and available saved platform detections.</p><p data-radar-recent-status role="status" aria-live="polite"></p>'+
  (apples.length?'<h4>Apple Music · '+apples.length+'</h4><div class="radar-discography-list">'+apples.map(a=>appleAlbumCard({...a,kind:window.LivyCatalogueBrowser?.releaseCategory(a.title,a.tracks,watch.name,a.kind)||a.kind})).join('')+'</div>':'')+
- (saved.length?'<h4>Other saved detections · '+saved.length+'</h4>'+saved.map(x=>'<div class="radar-release-row"><div class="radar-release-text"><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+' · '+esc(x.kind||'Release')+' · '+esc((x.sources||[x.source]).filter(Boolean).join(', '))+'</small>'+(x.songs?.length?'<p>'+x.songs.map(esc).join(' · ')+'</p>':'')+'</div>'+releaseLink(x.url)+'</div>').join(''):'')+
+ (saved.length?'<h4>Other platform detections · '+saved.length+'</h4>'+saved.map(x=>'<div class="radar-release-row"><div class="radar-release-text"><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+' · '+esc(x.kind||'Release')+' · '+esc((x.sources||[x.source]).filter(Boolean).join(', '))+'</small>'+(x.songs?.length?'<p>'+x.songs.map(esc).join(' · ')+'</p>':'')+'</div>'+releaseLink(x.url)+'</div>').join(''):'')+
  (!apples.length&&!saved.length?'<p>No new releases found in the available sources since 16 Dec 2026.</p>':'')+'</section>';
 }
 async function displayArtistDiscography(details, watch, force=false) {
@@ -601,13 +600,14 @@ async function displayArtistDiscography(details, watch, force=false) {
   target.dataset.loading='true';
   target.textContent='Loading Apple Music catalogue…';
   if (!watch.apple) {
+    if(force){try{radarCache=await loadRadar();}catch{}}
     target.innerHTML=recentMarkup(watch,[])+'<p class="muted">Confirm the Apple Music artist ID above to browse that artist’s catalogue.</p>'+
       discographyDetectedMarkup(watch);
     target.dataset.loaded='true';target.dataset.loading='false';
     target.querySelector('[data-radar-recent-refresh]').onclick=()=>{target.dataset.loaded='false';void displayArtistDiscography(details,watch,true);};
     return;
   }
-  let result;try{if(force)discographyCache.delete(String(watch.apple));result=await loadArtistDiscography(watch);}finally{target.dataset.loading='false';}
+  let result;try{if(force){discographyCache.delete(String(watch.apple));try{radarCache=await loadRadar();}catch{}}result=await loadArtistDiscography(watch);}finally{target.dataset.loading='false';}
   if (!details.open||!target.isConnected) return;
   const note=result.limited
     ? '<p class="muted">Apple Music results are limited; additional catalogue releases may exist.</p>':'';
@@ -640,6 +640,7 @@ function radarArtistCard(watch) {
       '<div class="radar-identity-grid">'+
         '<section class="radar-identity-section"><h4>Apple Music</h4>'+platformIdentity(watch,'apple')+'</section>'+
         '<section class="radar-identity-section"><h4>Additional search spellings</h4>'+searchSpellingControls(watch)+
+          '<details><summary>YouTube channel (optional)</summary><p class="muted">Confirm the artist’s official channel ID to monitor new videos. Videos require music-release review.</p><input type="text" data-youtube-channel value="'+esc(watch.youtube_channel_id||'')+'" placeholder="UC…"><button type="button" data-save-youtube>Save confirmed channel</button></details>'+
           '<details><summary>Spotify (optional)</summary>'+platformIdentity(watch,'spotify')+'</details>'+
         '</section>'+
       '</div>'+
@@ -688,6 +689,16 @@ async function renderRadar(view) {
           if (area && details.open) area.textContent='Discography unavailable: '+error.message;
         });
       });
+    });
+    view.querySelectorAll('[data-save-youtube]').forEach(button=>{
+      button.onclick=async()=>{
+        const card=button.closest('[data-artist-card]'),input=card.querySelector('[data-youtube-channel]');
+        let value=input.value.trim();
+        try{const url=new URL(value);if(['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname)&&url.pathname.startsWith('/channel/'))value=url.pathname.split('/')[2]||'';}catch{}
+        if(value&&!/^UC[A-Za-z0-9_-]{22}$/.test(value)){alert('Enter an official YouTube channel ID or /channel/ URL.');return;}
+        if(value&&!confirm('Confirm that this is the artist’s official YouTube channel?'))return;
+        try{await saveRadar(current=>({watchlist:current.watchlist.map(x=>String(x.catalogue_id)===card.dataset.artistCard?{...x,youtube_channel_id:value}:x)}));renderRadar(view);}catch(e){alert(e.message);}
+      };
     });
     view.querySelectorAll('[data-confirm-platform]').forEach(button => {
       button.onclick = async () => {
