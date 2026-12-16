@@ -1,5 +1,5 @@
 {
-  "version": "6.8.3",
-  "release": "LIVY 6.8.3 — One-tap microphone recognition",
-  "notes": "Microphone is the default recognition source, without a screen-sharing picker. Computer audio is optional. Live identification status and matched song result, immediate priority for newly recorded samples, preserved offline queue and clear retry errors."
+  "version": "6.8.4",
+  "release": "LIVY 6.8.4 — Ambient listening and inbox navigation",
+  "notes": "Record-focused audio session where supported, music-friendly microphone constraints, quiet-sample normalisation and live input feedback. Notification Open routes to exact Tracked recognition, release, briefing, upload queue, report or update; existing notification history retained."
 }
