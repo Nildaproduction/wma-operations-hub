@@ -35,33 +35,80 @@ async function checkProviders(){
  catch(e){providerMessage=e.message;}
  if(active())draw();
 }
+let captureJob=null;
 function recognitionHTML(){
- return '<section class="panel"><h3>Identify a song inside LIVY</h3><p>Record up to 10 seconds using your microphone. Audio is sent to AudD only when you explicitly start recognition. ShazamKit is not available for this web app; AudD requires a token and may incur charges.</p><button id="miListen" class="primary"'+(recognitionBusy?' disabled':'')+'>'+ (recognitionBusy?'Listening / matching…':'Listen and identify')+'</button>'+(recognitionResult?'<div class="mi-discovery"><div class="mi-title"><strong>'+E(recognitionResult.title)+'</strong><small>'+E(recognitionResult.artist)+' · '+E(recognitionResult.album||'')+'</small><small>'+E(recognitionResult.genre||'')+' · '+E(recognitionResult.releaseDate||'')+'</small></div><button id="miSaveMatch">Save to add to WMA</button></div>':'')+'<p class="muted">Only song metadata is stored in your workspace; the audio sample is not stored by LIVY.</p></section>';
+ const disabled=recognitionBusy?' disabled':'';
+ return '<section class="panel mi-recognition"><div class="mi-recognition-head"><div class="mi-pulse" aria-hidden="true">♫</div><h3>What song is playing?</h3><p>Choose where LIVY should listen.</p></div><div class="mi-capture-options"><button id="miComputer" class="primary"'+disabled+'><strong>Computer audio</strong><small>Music playing on your laptop</small></button><button id="miListen"'+disabled+'><strong>Microphone</strong><small>Music playing around you</small></button></div>'+
+ '<p class="muted">For computer audio, choose the music tab or entire screen and enable audio sharing.</p>'+
+ (recognitionBusy?'<div class="mi-capture-progress" role="status">'+E(message)+' <button id="miCancelCapture">Cancel</button></div>':'')+
+ (recognitionResult?'<div class="mi-discovery">'+(safeUrl(recognitionResult.artwork)&&!recognitionResult.artwork.includes('{')?'<img class="mi-match-art" alt="" src="'+E(safeUrl(recognitionResult.artwork))+'">':'')+'<div class="mi-title"><strong>'+E(recognitionResult.title)+'</strong><small>'+E(recognitionResult.artist)+' · '+E(recognitionResult.album||'')+'</small><small>'+E(recognitionResult.genre||'')+' · '+E(recognitionResult.releaseDate||'')+'</small></div><button id="miSaveMatch" class="primary">Save to add to WMA</button></div>':'')+
+ '<small class="muted">Powered by AudD. One short audio sample per recognition; usage limits may apply. No screen images are recorded or sent.</small></section>';
 }
-async function listen(){
- if(recognitionBusy||!session)return;
- if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){message='Microphone recording is not supported on this device.';draw();return;}
- if(!confirm('Record a 10-second audio sample and send it to AudD for recognition? Provider quota or charges may apply.'))return;
- const user=session.user.id;recognitionBusy=true;recognitionResult=null;message='Checking recognition connection…';draw();
- let stream;
+function encodeWav(chunks,sampleRate){
+ const count=chunks.reduce((n,x)=>n+x.length,0),samples=new Float32Array(count);let offset=0;
+ for(const chunk of chunks){samples.set(chunk,offset);offset+=chunk.length;}
+ const target=Math.min(sampleRate,16000),length=Math.floor(count*target/sampleRate),buffer=new ArrayBuffer(44+length*2),view=new DataView(buffer);
+ const write=(at,s)=>{for(let i=0;i<s.length;i++)view.setUint8(at+i,s.charCodeAt(i));};
+ write(0,'RIFF');view.setUint32(4,36+length*2,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,target,true);view.setUint32(28,target*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,length*2,true);
+ let sum=0;
+ for(let i=0;i<length;i++){const from=Math.floor(i*sampleRate/target),to=Math.min(count,Math.max(from+1,Math.floor((i+1)*sampleRate/target)));let val=0;for(let k=from;k<to;k++)val+=samples[k];val/=to-from;val=Math.max(-1,Math.min(1,val));sum+=val*val;view.setInt16(44+i*2,Math.round(val*(val<0?32768:32767)),true);}
+ return {buffer,seconds:length/target,rms:Math.sqrt(sum/Math.max(1,length))};
+}
+function stopCapture(job){
+ if(!job)return;job.cancelled=true;job.stop?.();job.stream?.getTracks().forEach(t=>t.stop());job.context?.close().catch(()=>{});job.abort?.abort();
+}
+async function captureWav(stream,context,job){
+ const audio=stream.getAudioTracks();if(!audio.length)throw Error('No audio was shared. Select the music tab or entire screen and enable Share audio.');
+ const onlyAudio=new MediaStream(audio),source=context.createMediaStreamSource(onlyAudio),processor=context.createScriptProcessor(4096,1,1),mute=context.createGain();mute.gain.value=0;
+ const chunks=[];let count=0;const limit=Math.floor(context.sampleRate*10);
  try{
-  const status=await feed({action:'status'});if(!status.configured?.recognition)throw Error('Add AUDD_API_TOKEN in Supabase secrets before recording.');
-  if(session?.user.id!==user||!active()||tab!=='shazam')return;
-  stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(session?.user.id!==user||!active()||tab!=='shazam')return;
-  message='Listening for 10 seconds…';draw();
-  const chunks=[];recorder=new MediaRecorder(stream);
-  const blob=await new Promise((resolve,reject)=>{const rec=recorder;let timer;rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{clearTimeout(timer);resolve(new Blob(chunks,{type:rec.mimeType||'audio/webm'}));};rec.onerror=()=>{clearTimeout(timer);reject(Error('Recording failed.'));};rec.start();timer=setTimeout(()=>{if(rec.state!=='inactive')rec.stop();},10000);});
-  stream.getTracks().forEach(t=>t.stop());stream=null;
-  if(session?.user.id!==user||!active()||tab!=='shazam')return;
-  await refresh();if(session?.user.id!==user)return;
-  const form=new FormData();form.append('file',blob,blob.type.includes('mp4')?'sample.m4a':'sample.webm');
-  message='Identifying music…';draw();
-  const res=await fetch(URLBASE+'/functions/v1/livy-intelligence-feeds',{method:'POST',headers:{apikey:API,Authorization:'Bearer '+session.access_token},body:form,signal:AbortSignal.timeout(30000)});
+  await context.resume();if(job.cancelled)throw Error('Recognition cancelled.');
+  await new Promise((resolve,reject)=>{
+   let timer;let finished=false;
+   const finish=(error)=>{if(finished)return;finished=true;clearTimeout(timer);job.stop=null;processor.onaudioprocess=null;audio.forEach(t=>t.removeEventListener('ended',ended));error?reject(error):resolve();};
+   const ended=()=>finish(count>=context.sampleRate*3?null:Error('Audio sharing stopped too early.'));
+   job.stop=()=>finish(Error('Recognition cancelled.'));
+   audio.forEach(t=>t.addEventListener('ended',ended));
+   processor.onaudioprocess=e=>{if(job.cancelled)return finish(Error('Recognition cancelled.'));const data=e.inputBuffer.getChannelData(0),remaining=limit-count;if(remaining<=0)return finish();const piece=new Float32Array(data.subarray(0,remaining));chunks.push(piece);count+=piece.length;if(count>=limit)finish();};
+   source.connect(processor);processor.connect(mute);mute.connect(context.destination);
+   timer=setTimeout(()=>finish(count>=context.sampleRate*3?null:Error('No usable audio received.')),12000);
+  });
+  return encodeWav(chunks,context.sampleRate);
+ }finally{processor.disconnect();source.disconnect();mute.disconnect();}
+}
+async function listen(mode='mic'){
+ if(recognitionBusy||!session)return;
+ const devices=navigator.mediaDevices,AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx||(mode==='computer'?!devices?.getDisplayMedia:!devices?.getUserMedia)){message=mode==='computer'?'Computer audio is not supported in this browser. Open LIVY in Microsoft Edge or Chrome.':'Microphone capture is unavailable.';draw();return;}
+ if(!confirm('Send a short audio sample to AudD to identify the song? Recognition uses your provider allowance.'))return;
+ const user=session.user.id,job={cancelled:false,stream:null,context:null,stop:null,abort:new AbortController()};
+ captureJob=job;recognitionBusy=true;recognitionResult=null;message=mode==='computer'?'Choose the source and enable audio sharing.':'Allow microphone access.';
+ let stream,context;
+ const valid=()=>!job.cancelled&&session?.user.id===user&&active()&&tab==='shazam';
+ try{
+  // Start permission prompt directly from the user's click, before any network await.
+  const pending=mode==='computer'?devices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'}):devices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  context=new AudioCtx();job.context=context;void context.resume().catch(()=>{});
+  draw();stream=await pending;job.stream=stream;
+  if(!valid())return;
+  if(!stream.getAudioTracks().length)throw Error('No audio was shared. Try again and turn on Share tab audio or Share system audio.');
+  message='Listening to '+(mode==='computer'?'computer audio':'your microphone')+'… 10 seconds';draw();
+  const statusPromise=feed({action:'status'}).then(x=>({value:x}),error=>({error}));
+  const sample=await captureWav(stream,context,job);
+  stream.getTracks().forEach(t=>t.stop());job.stream=null;stream=null;
+  await context.close();job.context=null;context=null;
+  if(!valid())return;
+  if(sample.seconds<3||sample.rms<0.0005)throw Error('No audible music detected. Check the selected audio source and playback volume.');
+  const status=await statusPromise;if(status.error)throw status.error;if(!status.value.configured?.recognition)throw Error('Add AUDD_API_TOKEN in Supabase secrets.');
+  if(!valid())return;await refresh();if(!valid())return;
+  const form=new FormData();form.append('file',new Blob([sample.buffer],{type:'audio/wav'}),'sample.wav');
+  message='Identifying song…';draw();
+  const res=await fetch(URLBASE+'/functions/v1/livy-intelligence-feeds',{method:'POST',headers:{apikey:API,Authorization:'Bearer '+session.access_token},body:form,signal:job.abort.signal});
   const result=await res.json();if(!res.ok)throw Error(result.error||'Recognition unavailable.');
-  if(session?.user.id!==user)return;
-  recognitionResult=result.match||null;message=recognitionResult?'Match found. Save it to your discovery inbox.':'No match found. Try a clearer music sample.';
- }catch(e){message=e.message;}finally{stream?.getTracks().forEach(t=>t.stop());recognitionBusy=false;recorder=null;if(active())draw();}
+  if(!valid())return;
+  recognitionResult=result.match||null;message=recognitionResult?'Song identified. Save it for later.':'No match found. Try another 10 seconds of the song.';
+ }catch(e){if(!job.cancelled)message=e.name==='NotAllowedError'?'Audio access was cancelled or denied. Try again and allow sharing.':e.message;}
+ finally{stream?.getTracks().forEach(t=>t.stop());if(context&&context.state!=='closed')await context.close().catch(()=>{});if(captureJob===job){captureJob=null;recognitionBusy=false;if(active())draw();}}
 }
 const records=d=>Array.isArray(d.musicDiscoveryInbox)?d.musicDiscoveryInbox:[];
 const snapshots=d=>Array.isArray(d.musicChartSnapshots)?d.musicChartSnapshots:[];
@@ -121,11 +168,13 @@ function draw(){
  '<section class="panel"><h3>Save a song for later</h3><form id="miSave"><div class="fields"><label>Song title<input name="title" required maxlength="250"></label><label>Artist<input name="artist" required maxlength="250"></label><label>Category<select name="category">'+categories.map(c=>'<option>'+E(c)+'</option>').join('')+'</select></label><label>Source link (optional)<input name="url" type="url"></label><label>Genre (optional)<input name="genre" maxlength="100"></label></div><button class="primary">Save discovery</button></form></section>'+matchHTML()+inboxHTML()+
  '<p class="muted">Streaming figures are not available from these public discovery sources. No estimated totals are displayed.</p>';
  const safeAction=fn=>{try{fn();}catch(e){message=e.message;draw();}};
- view.querySelectorAll('[data-mi-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.miTab;message='';draw();});
+ view.querySelectorAll('[data-mi-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.miTab!==tab&&captureJob)stopCapture(captureJob);tab=b.dataset.miTab;message='';draw();});
  const c=$('miCountry');if(c)c.onchange=()=>{country=c.value;message='';draw();};
  if($('miFetchApple'))$('miFetchApple').onclick=()=>void fetchPlatform(true);
  $('miConnections').onclick=checkProviders;
- if($('miListen'))$('miListen').onclick=listen;
+ if($('miListen'))$('miListen').onclick=()=>void listen('mic');
+ if($('miComputer'))$('miComputer').onclick=()=>void listen('computer');
+ if($('miCancelCapture'))$('miCancelCapture').onclick=()=>{stopCapture(captureJob);message='Recognition cancelled.';draw();};
  if($('miSaveMatch'))$('miSaveMatch').onclick=()=>safeAction(()=>{if(!recognitionResult)return;const d=clone(),m=recognitionResult,r=addDiscovery(d,{...m,source:'AudD',category:'To add to WMA'});r.releaseDate=r.releaseDate||m.releaseDate||'';r.artwork=r.artwork||safeUrl(m.artwork);r.appleUrl=r.appleUrl||safeUrl(m.appleUrl);r.genre=r.genre||m.genre||'';save(d);recognitionResult=null;message='Identified song saved to discovery inbox.';draw();});
  if($('miFile'))$('miFile').onchange=async e=>{const file=e.target.files[0];if(file&&file.size<=2000000)$('miRows').value=await file.text();else if(file){message='Maximum import size is 2 MB.';draw();}};
  if($('miImport'))$('miImport').onsubmit=e=>{e.preventDefault();safeAction(()=>{const date=new FormData(e.target).get('date');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today())throw Error('Enter a valid chart date.');const rows=parseChart($('miRows').value);persistChart(rows,tab,country,date,'User-imported chart snapshot');message=rows.length+' chart rows saved.';draw();});};
@@ -144,5 +193,6 @@ async function lookup(id){
  try{const params=new URLSearchParams({term:r.artist+' '+r.title,entity:'song',country:country.toUpperCase(),limit:'15'});const response=await fetch('https://itunes.apple.com/search?'+params,{signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Apple search returned '+response.status);const data=await response.json();if(session?.user.id!==user)return;matches=(data.results||[]).filter(x=>x.wrapperType==='track'&&x.trackName&&x.artistName).sort((a,b)=>Number(norm(b.trackName)===norm(r.title)&&norm(b.artistName)===norm(r.artist))-Number(norm(a.trackName)===norm(r.title)&&norm(a.artistName)===norm(r.artist)));}catch(e){message='Metadata lookup unavailable: '+e.message;}finally{matchBusy=false;if(page==='analytics')draw();}
 }
 const originalDraw=draw;draw=function(){originalDraw();if(active()&&session&&!chartBusy&&tab!=='shazam'){const k=session.user.id+':'+tab+':'+country;if(Date.now()-(chartAttempts.get(k)||0)>=900000)void fetchPlatform();}};
-window.LivyIntelligence={draw,parseChart,addDiscovery};
+window.LivyIntelligence={draw,parseChart,addDiscovery,encodeWav};
+setInterval(()=>{if(captureJob&&(!active()||!session||session.user.id!==owner||tab!=='shazam'))stopCapture(captureJob);},500);
 })();
