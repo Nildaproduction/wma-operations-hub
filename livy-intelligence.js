@@ -37,14 +37,14 @@ async function checkProviders(){
  if(active())draw();
 }
 let captureJob=null, recognitionMode='';
-function chosenMode(){return navigator.mediaDevices?.getDisplayMedia&&navigator.onLine!==false?'computer':'mic';}
+function chosenMode(){return navigator.mediaDevices?.getDisplayMedia?'computer':'mic';}
 function livyRecognitionLogo(){
  return '<svg viewBox="0 0 120 120" width="104" height="104" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="53" fill="none" stroke="currentColor" opacity=".18" stroke-width="1.5"/><circle cx="60" cy="60" r="43" fill="none" stroke="currentColor" opacity=".38" stroke-width="1.5"/><circle cx="60" cy="60" r="33" fill="none" stroke="currentColor" opacity=".75" stroke-width="1.5"/><path d="M46 40 V79 H73" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 45v14 M87 40v24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="7" r="3" fill="currentColor"/><circle cx="103" cy="60" r="3" fill="currentColor"/></svg>';
 }
 function recognitionHTML(){
  const mode=chosenMode(),job=captureJob,listening=recognitionBusy&&job;
  const stage=listening?(job.stage||'permission'):'idle';
- const title=listening?(stage==='matching'?'Finding your song…':stage==='recording'?'Listening…':'Choose audio source…'):'Tap to identify music';
+ const title=listening?(stage==='matching'?'Finding your song…':stage==='recording'?'Listening…':'Allow audio access…'):'Tap to identify music';
  const pct=Math.min(100,Math.round((job?.seconds||0)*10)),level=Math.min(100,Math.round((job?.level||0)*450));
  return '<section class="panel mi-recognition mi-recognition-v2"><div class="mi-recognition-head"><small class="mi-recognition-brand">LIVY LISTEN</small><h3 id="miRecognitionTitle">'+E(title)+'</h3></div><div class="mi-orbit '+(listening?'mi-orbit-active':'')+'"><button type="button" id="miIdentify" class="mi-identify" aria-label="'+(listening?'Stop recognition':'Identify music with LIVY')+'">'+livyRecognitionLogo()+'</button></div>'+
  '<p class="mi-recognition-caption">'+(listening?'Tap again to cancel':navigator.onLine===false?'Offline · record now, identify later':'Automatic audio source')+'</p><p class="muted">Computer audio when shared; microphone otherwise.</p>'+
@@ -99,7 +99,7 @@ async function listen(mode='mic'){
  if(!AudioCtx||(mode==='computer'?!devices?.getDisplayMedia:!devices?.getUserMedia)){message=mode==='computer'?'Computer audio is not supported in this browser. Open LIVY in Microsoft Edge or Chrome.':'Microphone capture is unavailable.';draw();return;}
  // The explicitly labelled recognition button authorises one audio sample; browser permissions still apply.
  const user=session.user.id,job={cancelled:false,stream:null,context:null,stop:null,stage:'permission',seconds:0,level:0,abort:new AbortController()};
- captureJob=job;recognitionBusy=true;recognitionResult=null;message=mode==='computer'?'Choose the source and enable audio sharing.':'Allow microphone access.';
+ captureJob=job;recognitionBusy=true;recognitionResult=null;message=mode==='computer'?'Share computer audio, or cancel the sharing prompt to use the microphone.':'Allow microphone access.';
  let stream,context;
  const valid=()=>!job.cancelled&&session?.user.id===user&&active()&&tab==='shazam';
  try{
