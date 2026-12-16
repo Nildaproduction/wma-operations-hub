@@ -16,7 +16,7 @@ function note(d,id,category,title,detail,destination='',artistId=''){
 }
 function sendBrowser(n){
  if(pref()[n.category]===false||!('Notification' in window)||Notification.permission!=='granted')return;
- const options={body:n.detail,icon:'./icon-192.png',tag:n.id,data:{destination:n.destination,artistId:n.artistId}};
+ const options={body:n.detail,icon:'./icon-192.png',tag:n.id,data:{destination:n.destination,artistId:n.artistId,notificationId:n.id,userId:session?.user.id}};
  navigator.serviceWorker?.getRegistration().then(reg=>reg?.showNotification(n.title,options)).catch(()=>{});
 }
 function saveChanges(d){if(!session||conflict)return false;const known=new Set(notifications().map(n=>n.id));validate(d);if(!commit(d))return false;for(const n of notifications())if(!known.has(n.id))sendBrowser(n);refreshUI();return true;}
@@ -72,16 +72,33 @@ function newReleaseHTML(){
  return '<section class="panel suite-release-panel"><div class="suite-heading"><h3>Newly Released <span class="suite-count">'+rows.length+'</span></h3><button data-suite-scan>Check monitoring</button></div><p class="muted">Automatically detected since 16 Dec 2026 · monitored artists only.</p>'+(rows.length?[...groups].map(([id,rs])=>'<details><summary><strong>'+E(rs[0].artist)+'</strong> · '+rs.length+' release(s)</summary>'+rs.map(r=>{
  const q=arr(db,'appleMusicQueue').find(x=>x.artistId===id&&x.id===r.appleId);
  const tracks=q?.tracks?.length?q.tracks.map(t=>t.title):r.songs||[];
- return '<div class="suite-release"><div>'+ (safeLink(r.artwork)?'<img loading="lazy" alt="" src="'+E(safeLink(r.artwork))+'">':'')+'<strong>'+E(r.title)+'</strong><small>'+E(r.kind)+' · '+E(r.date)+' · '+E(r.source)+'</small>'+(tracks.length?'<ol>'+tracks.map(t=>'<li>'+E(t)+'</li>').join('')+'</ol>':'<p class="muted">Tracklist not loaded. Open the release to review.</p>')+'</div><div class="tools">'+(r.appleId&&q?'<button data-suite-artist="'+E(id)+'" data-suite-album="'+E(r.appleId)+'">Review tracks / WMA</button>':'<button data-suite-artist="'+E(id)+'">Open monitored artist</button>')+(safeLink(r.url)?'<a href="'+E(safeLink(r.url))+'" target="_blank" rel="noopener noreferrer">Listen ↗</a>':'')+'</div></div>';
+ return '<div class="suite-release" data-suite-release-id="'+E(r.id)+'"><div>'+ (safeLink(r.artwork)?'<img loading="lazy" alt="" src="'+E(safeLink(r.artwork))+'">':'')+'<strong>'+E(r.title)+'</strong><small>'+E(r.kind)+' · '+E(r.date)+' · '+E(r.source)+'</small>'+(tracks.length?'<ol>'+tracks.map(t=>'<li>'+E(t)+'</li>').join('')+'</ol>':'<p class="muted">Tracklist not loaded. Open the release to review.</p>')+'</div><div class="tools">'+(r.appleId&&q?'<button data-suite-artist="'+E(id)+'" data-suite-album="'+E(r.appleId)+'">Review tracks / WMA</button>':'<button data-suite-artist="'+E(id)+'">Open monitored artist</button>')+(safeLink(r.url)?'<a href="'+E(safeLink(r.url))+'" target="_blank" rel="noopener noreferrer">Listen ↗</a>':'')+'</div></div>';
  }).join('')+'</details>').join(''):'<p>No new monitored releases detected yet.</p>')+'</section>';
 }
-function openDest(dest,artistId='',albumId=''){
+function highlight(el){if(!el)return false;el.closest('details')?.setAttribute('open','');el.classList.add('livy-target-highlight');el.scrollIntoView({block:'center',behavior:'smooth'});return true;}
+function openDest(dest,artistId='',albumId='',notificationId=''){
  if($('briefing').open)$('briefing').close();
- if(dest==='tracked'){window.LivyIntelligence?.openTracked();return;}
- if(dest==='releases'&&artistId){if(albumId&&arr(db,'appleMusicQueue').some(r=>r.artistId===artistId&&r.id===albumId)&&window.LivyUploadQueue?.openRelease){window.LivyUploadQueue.openRelease(artistId,albumId);return;}page='radar';query='';render();return;}
- if(dest==='releases'){page='dashboard';query='';render();$('suiteDashboard')?.scrollIntoView({block:'start'});return;}
- if(dest==='update'){void window.LivyUpdates?.check();return;}
- page=dest==='tasks'?'tasks':dest==='report'?'dashboard':'dashboard';query='';render();
+ if(dest==='tracked'){const id=notificationId.startsWith('tracked:')?notificationId.slice(8):'';window.LivyIntelligence?.openTracked(id);return;}
+ if(dest==='releases'){
+  const rel=releaseRows().find(r=>r.id===notificationId);
+  if(rel){artistId=rel.artistId;albumId=rel.appleId;}
+  if(artistId&&albumId&&arr(db,'appleMusicQueue').some(r=>r.artistId===artistId&&r.id===albumId)&&window.LivyUploadQueue?.openRelease){window.LivyUploadQueue.openRelease(artistId,albumId);return;}
+  page='dashboard';query='';render();
+  requestAnimationFrame(()=>{const rows=[...document.querySelectorAll('[data-suite-release-id]')];const match=rows.find(x=>x.dataset.suiteReleaseId===notificationId)||rows.find(x=>releaseRows().some(r=>r.id===x.dataset.suiteReleaseId&&r.artistId===artistId&&(!albumId||r.appleId===albumId)));highlight(match||$('suiteDashboard'));});return;
+ }
+ if(dest==='update'){
+  page='dashboard';query='';render();
+  void window.LivyUpdates?.check().then(result=>{if(!$('livyUpdateBanner')?.hidden){highlight($('livyUpdateBanner'));return;}notify(result?.message||'Update information unavailable.');highlight($('livyInstalledVersion'));});return;
+ }
+ if(notificationId.startsWith('brief:')){open(false);return;}
+ if(notificationId.startsWith('sync:')){highlight($('syncStatus'));return;}
+ page=dest==='tasks'?'tasks':'dashboard';query='';render();
+ requestAnimationFrame(()=>{if(dest==='report')highlight(document.querySelector('[data-action="weekly"]')?.closest('.panel'));else if(dest==='tasks')highlight($('uploadQueuePanel')||$('view'));});
+}
+function openNotification(id,dest='',artistId=''){
+ const n=notifications().find(x=>x.id===id);
+ if(n){if(!n.read&&!conflict){const d=clone(),row=notifications(d).find(x=>x.id===id);row.read=true;saveChanges(d);}openDest(n.destination,n.artistId,'',n.id);}
+ else if(dest)openDest(dest,artistId,'',id);
 }
 function timeInfo(now=new Date()){
  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
@@ -116,7 +133,7 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-suite-scan')){void scan(true);return;}
  if(b.dataset.suiteArtist){openDest('releases',b.dataset.suiteArtist,b.dataset.suiteAlbum);return;}
  if(b.hasAttribute('data-suite-read-all')){const d=clone();notifications(d).forEach(n=>n.read=true);saveChanges(d);return;}
- if(b.dataset.suiteNote){const d=clone(),n=notifications(d).find(x=>x.id===b.dataset.suiteNote);if(n){n.read=true;saveChanges(d);const rel=releaseRows().find(r=>r.id===n.id);openDest(n.destination,n.artistId,rel?.appleId);}return;}
+ if(b.dataset.suiteNote){openNotification(b.dataset.suiteNote);return;}
  if(b.dataset.suiteTask){const d=clone(),t=d.tasks.find(x=>x.id===b.dataset.suiteTask);if(!t)return;if(String(t.autoKey||'').startsWith('apple-upload:')){if($('briefing').open)$('briefing').close();window.LivyUploadQueue?.openGroup(t.autoKey.slice('apple-upload:'.length));return;}t.status='done';t.dateCompleted=today();log(d,'Completed','tasks',t.task,'Executive office');saveChanges(d);return;}
  if(b.hasAttribute('data-suite-permission')){if(!('Notification' in window)){alert('Device notifications are unavailable. On iPhone install LIVY to the Home Screen first.');return;}void Notification.requestPermission().then(x=>{if(x==='granted')alert('Device notifications enabled while LIVY runs.');else alert('Notification permission: '+x);});return;}
  if(b.hasAttribute('data-suite-speak'))speak();if(b.hasAttribute('data-suite-ambient'))ambientToggle();if(b.hasAttribute('data-suite-quiet')){quiet=!quiet;drawOffice();}
@@ -129,8 +146,10 @@ function reminders(){if(!session||conflict)return;const day=nairobiToday(),parts
 }
 window.addEventListener('offline',()=>{lastNetworkOffline=true;refreshUI();});
 window.addEventListener('online',()=>{void scan(true);});
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='LIVY_NOTIFICATION_OPEN'&&session)openDest(e.data.destination,e.data.artistId);});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='LIVY_NOTIFICATION_OPEN'&&session&&(!e.data.userId||e.data.userId===session.user.id))openNotification(e.data.notificationId||'',e.data.destination,e.data.artistId);});
+function pendingNotification(){if(!session)return;const p=new URLSearchParams(location.search),id=p.get('livyNotice');if(!id)return;const n=notifications().find(x=>x.id===id);if(!n)return;history.replaceState(null,'',location.pathname);openNotification(id);}
+setInterval(pendingNotification,1500);
 setInterval(()=>{if(session){clock();void scan();reminders();}},60000);
 setInterval(()=>{clock();if(session&&lastNetworkOffline&&!dirty&&!busy&&navigator.onLine!==false&&$('syncStatus')?.textContent.startsWith('Synced')){lastNetworkOffline=false;publish('sync','sync:'+stamp(),'Workspace synchronised','Offline changes saved to the cloud.','dashboard');}},5000);
-window.LivySuite={open,ingest,scan,publish,refreshUI,notifyMatch:(id,title,artist)=>publish('tracked','tracked:'+id,'Song added to Tracked',title+' — '+artist,'tracked'),timeInfo};
+window.LivySuite={open,ingest,scan,publish,refreshUI,openNotification,stopAmbience:()=>{if(ambient){ambient.close().catch(()=>{});ambient=null;}},notifyMatch:(id,title,artist)=>publish('tracked','tracked:'+id,'Song added to Tracked',title+' — '+artist,'tracked'),timeInfo};
 })();
