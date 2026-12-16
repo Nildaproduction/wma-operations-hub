@@ -1,5 +1,5 @@
 {
-  "version": "6.6.2",
-  "release": "LIVY 6.6.2 — Expanded country charts",
-  "notes": "Adds WMA countries and additional African markets to Music Intelligence. Apple chart backend tries alternate official public feed endpoints, up to 100 tracks, verifies territory when supplied, and reports unavailable country charts without substitution."
+  "version": "6.6.3",
+  "release": "LIVY 6.6.3 — Public legal pages",
+  "notes": "Adds public Terms of Service and Privacy Policy pages, visible links from the app, and offline caching of the legal pages. No changes to music discovery or catalogue data."
 }
