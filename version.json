@@ -1,5 +1,5 @@
 {
-  "version": "6.5.2",
-  "release": "LIVY 6.5.2 — Automatic tracklists",
-  "notes": "Automatically fills saved albums, EPs and singles with complete Apple Music tracklists, release artwork and original dates when the release can be reliably matched. Existing WMA upload confirmations and dates are retained; missing songs are not marked uploaded without confirmation."
+  "version": "6.5.3",
+  "release": "LIVY 6.5.3 — Catalogue repair and cover export",
+  "notes": "Resolve matching Apple Music editions using tracklists, repair older metadata, preserve WMA upload dates, merge provable duplicates, classify releases including the Three Hearts EP override, and export rights-cleared square covers at 3000 × 3000."
 }
