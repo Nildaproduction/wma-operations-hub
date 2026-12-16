@@ -578,30 +578,52 @@ function bindDiscographyTrackToggles(container) {
     });
   });
 }
-async function displayArtistDiscography(details, watch) {
+const RECENT_RELEASE_START='2026-12-16';
+const recentDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))&&String(d)>=RECENT_RELEASE_START&&String(d)<=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('/').join('-');
+function recentArtistReleases(watch,albums,todayISO){
+ const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))&&d>=RECENT_RELEASE_START&&d<=todayISO;
+ const apples=albums.filter(a=>valid(a.date));
+ const appleIDs=new Set(apples.map(a=>String(a.id)));
+ const saved=radarSavedReleases(watch).filter(x=>valid(x.date)&&!(String(x.source||'')==='Apple Music'&&appleIDs.has(String(x.platform_id))));
+ return {apples,saved};
+}
+function nairobiDate(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k)?.value).join('-');}
+function recentMarkup(watch,albums){
+ const {apples,saved}=recentArtistReleases(watch,albums,nairobiDate());
+ return '<section class="panel radar-recent"><div class="tools"><h3>Recent releases</h3><button type="button" data-radar-recent-refresh>Check for new music</button></div><p class="muted">Released from 16 Dec 2026 · newest first. Apple Music and available saved platform detections.</p><p data-radar-recent-status role="status" aria-live="polite"></p>'+
+ (apples.length?'<h4>Apple Music · '+apples.length+'</h4><div class="radar-discography-list">'+apples.map(a=>appleAlbumCard({...a,kind:window.LivyCatalogueBrowser?.releaseCategory(a.title,a.tracks,watch.name,a.kind)||a.kind})).join('')+'</div>':'')+
+ (saved.length?'<h4>Other saved detections · '+saved.length+'</h4>'+saved.map(x=>'<div class="radar-release-row"><div class="radar-release-text"><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+' · '+esc(x.kind||'Release')+' · '+esc((x.sources||[x.source]).filter(Boolean).join(', '))+'</small>'+(x.songs?.length?'<p>'+x.songs.map(esc).join(' · ')+'</p>':'')+'</div>'+releaseLink(x.url)+'</div>').join(''):'')+
+ (!apples.length&&!saved.length?'<p>No new releases found in the available sources since 16 Dec 2026.</p>':'')+'</section>';
+}
+async function displayArtistDiscography(details, watch, force=false) {
   const target=details.querySelector('[data-artist-discography-content]');
-  if (!target || target.dataset.loaded === 'true') return;
+  if (!target || (!force&&target.dataset.loaded === 'true') || target.dataset.loading==='true') return;
+  target.dataset.loading='true';
   target.textContent='Loading Apple Music catalogue…';
   if (!watch.apple) {
-    target.innerHTML='<p class="muted">Confirm the Apple Music artist ID above to browse that artist’s catalogue.</p>'+
+    target.innerHTML=recentMarkup(watch,[])+'<p class="muted">Confirm the Apple Music artist ID above to browse that artist’s catalogue.</p>'+
       discographyDetectedMarkup(watch);
-    target.dataset.loaded='true';
+    target.dataset.loaded='true';target.dataset.loading='false';
+    target.querySelector('[data-radar-recent-refresh]').onclick=()=>{target.dataset.loaded='false';void displayArtistDiscography(details,watch,true);};
     return;
   }
-  const result=await loadArtistDiscography(watch);
-  if (!details.open) return;
+  let result;try{if(force)discographyCache.delete(String(watch.apple));result=await loadArtistDiscography(watch);}finally{target.dataset.loading='false';}
+  if (!details.open||!target.isConnected) return;
   const note=result.limited
     ? '<p class="muted">Apple Music results are limited; additional catalogue releases may exist.</p>':'';
   const errors=result.failures.length
     ? '<p class="muted">'+esc(result.failures.join(' · '))+'</p>':'';
-  target.innerHTML='<h4>Apple Music discography · '+result.items.length+' available releases</h4>'+
+  const recent=recentArtistReleases(watch,result.items,nairobiDate());
+  target.innerHTML=recentMarkup(watch,result.items)+'<h4>Apple Music discography · '+result.items.length+' available releases</h4>'+
     '<p class="muted">From Apple’s available KE and US catalogues (up to 200 results per storefront). Tap a release to view its tracks, open the authorised-audio workspace, or prepare a rights-cleared 3000 × 3000 cover. Apple Music does not supply full downloadable audio masters. This is not guaranteed to be a complete worldwide discography.</p>'+
     (result.items.length
-      ? '<div class="radar-discography-list">'+result.items.map(appleAlbumCard).join('')+'</div>'
+      ? '<div class="radar-discography-list">'+result.items.filter(a=>!recent.apples.some(x=>x.id===a.id)).map(appleAlbumCard).join('')+'</div>'
       : '<p class="muted">No albums or singles were returned for this artist ID.</p>')+
     note+errors+discographyDetectedMarkup(watch);
   target.dataset.loaded='true';
   bindDiscographyTrackToggles(target);
+  target.querySelector('[data-radar-recent-refresh]').onclick=()=>{target.dataset.loaded='false';void displayArtistDiscography(details,watch,true).catch(e=>{if(target.isConnected)target.textContent='Refresh failed: '+e.message;});};
+  if(recent.apples.length&&window.LivyUploadQueue?.addRecent){const status=target.querySelector('[data-radar-recent-status]');try{await window.LivyUploadQueue.addRecent(watch,recent.apples);if(status.isConnected)status.textContent='New Apple Music discoveries checked against your upload queue.';}catch(e){if(status.isConnected)status.textContent='Not saved: '+e.message;}}
 }
 function radarArtistCard(watch) {
   const history=radarSavedReleases(watch);
@@ -611,7 +633,7 @@ function radarArtistCard(watch) {
       '<span class="radar-artist-avatar" aria-hidden="true">♫</span>'+
       '<span class="radar-artist-title"><strong>'+esc(watch.name)+'</strong>'+
         '<small>'+(appleReady?'Apple Music ID · '+esc(watch.apple):'Apple Music ID pending')+
-        ' · '+history.length+' stored detections</small></span>'+
+        ' · '+history.filter(x=>String(x.date||'')>=RECENT_RELEASE_START&&String(x.date||'')<=nairobiDate()).length+' recent detections</small></span>'+
       '<span class="radar-chevron" aria-hidden="true">⌄</span>'+
     '</summary>'+
     '<div class="radar-artist-body">'+
@@ -655,7 +677,7 @@ async function renderRadar(view) {
       `<p class="muted">Apple Music only is enough to monitor an artist. Spotify ID is optional and does not affect Apple Music scanning. Find the artist using catalogue spellings or enter their Apple Music numeric artist ID for verification. An Apple Music ID is not a Spotify ID.</p>` +
       `<p id="discoveryError" role="status">${esc(discoveryError)}</p><p class="muted">Tap an artist card to expand their music catalogue; tap again to collapse it.</p><div class="radar-artist-list">${artistCards || '<p class="muted">Add artists to the catalogue, then select Discover catalogue artists.</p>'}</div></div>` +
       `<div class="panel"><h3>Platform connection errors</h3>${(radar.scan_errors || []).map(error => `<p>${esc(error)}</p>`).join('') || '<p class="muted">No reported platform errors.</p>'}</div>` +
-      `<div><h3>Latest releases · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
+      `<div><h3>Stored release history · ${radar.releases.length}</h3>${releases || '<p class="muted">No releases detected yet.</p>'}</div>`;
     $('discoverArtists').onclick = event => discoverArtists(event.currentTarget);
     view.querySelectorAll('[data-artist-card]').forEach(details => {
       details.addEventListener('toggle', () => {
