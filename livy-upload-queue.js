@@ -61,13 +61,17 @@ function mergeAlbum(d,artistId,appleArtistId,album){
   Object.assign(old,merged);
  }else list.push({...next,tracks:[],complete:false});
 }
+let verifiedArtists=new Set();
 let queueLoading=false,lastRadarCheck=0,queueNotice='',openedArtists=new Set(),openedAlbums=new Set(),loads=new Set();
 async function refreshQueue(force=false){
  if(!session||conflict||queueLoading||typeof loadRadar!=='function'||(!force&&Date.now()-lastRadarCheck<60000))return;
- queueLoading=true;const user=session.user.id;
+ queueLoading=true;lastRadarCheck=Date.now();const user=session.user.id;
  try{
   const radar=await loadRadar();if(!session||session.user.id!==user||conflict)return;
   const d=clone(),before=JSON.stringify(d);
+  const verified=new Map((radar.watchlist||[]).filter(w=>appleID(w.apple)).map(w=>[String(w.catalogue_id),String(w.apple)]));
+  d[queueKey]=items(d).filter(x=>verified.get(String(x.artistId))===String(x.appleArtistId)&&artistExists(d,x.artistId));
+  verifiedArtists=new Set(verified.keys());
   for(const w of radar.watchlist||[]){
    const a=d.artists.find(x=>String(x.id)===String(w.catalogue_id));
    if(!a||!appleID(w.apple))continue;
@@ -98,7 +102,7 @@ async function scanArtist(id,button){
   save(d);openedArtists.add(id);
   queueNotice=result.items.length+' available Apple Music releases checked. '+(result.failures.length?result.failures.join(' · '):'')+(result.limited?' Results may be incomplete.':'');
   render();
- }finally{if(button.isConnected){button.disabled=false;button.textContent='Refresh Apple Music catalogue';}}
+ }finally{if(button?.isConnected){button.disabled=false;button.textContent='Refresh Apple Music catalogue';}}
 }
 async function fetchTracks(item){
  const key=item.artistId+':'+item.id;if(loads.has(key))return;
@@ -171,8 +175,9 @@ function drawQueue(){
  const view=$('view');if(!view||!session||!['tasks','artist'].includes(page))return;
  const section=document.createElement('section');section.id='uploadQueuePanel';section.className='panel';
  const groups=db.artists.filter(a=>groupItems(db,a.id).length).map(a=>a.id);
+ const unscanned=db.artists.filter(a=>verifiedArtists.has(String(a.id))&&!items(db).some(x=>x.artistId===a.id));
  const markup=page==='artist'?groupMarkup(selected):groups.map(groupMarkup).join('');
- section.innerHTML='<h3>Should add music</h3><p class="muted">Verified Apple Music catalogue. Mark Done only after actually adding the song to WMA; metadata is saved, not audio uploaded.</p><div class="tools"><button type="button" data-upload-refresh>Refresh detected releases</button></div><p role="status">'+esc(queueNotice)+'</p>'+(markup||'<p>No outstanding discovered releases. Verify artist profiles in Release Radar.</p>');
+ section.innerHTML='<h3>Should add music</h3><p class="muted">Verified Apple Music catalogue. Mark Done only after actually adding the song to WMA; metadata is saved, not audio uploaded.</p><div class="tools"><button type="button" data-upload-refresh>Refresh detected releases</button></div><p role="status">'+esc(queueNotice)+'</p>'+(markup||'<p>No outstanding discovered releases.</p>')+(page==='tasks'&&unscanned.length?'<h4>Verified artists awaiting catalogue check</h4>'+unscanned.map(a=>'<p>'+esc(a.name)+' <button data-upload-scan="'+esc(a.id)+'">Refresh Apple Music catalogue</button></p>').join(''):'');
  view.prepend(section);
  section.querySelectorAll('[data-upload-artist]').forEach(el=>el.ontoggle=()=>{if(el.open)openedArtists.add(el.dataset.uploadArtist);else openedArtists.delete(el.dataset.uploadArtist);});
  section.querySelectorAll('[data-upload-album]').forEach(el=>el.ontoggle=()=>{const key=el.dataset.uploadAlbum;if(el.open){openedAlbums.add(key);const [id,album]=key.split(':');const item=items(db).find(x=>x.artistId===id&&x.id===album);if(item&&!item.tracks?.length&&!loads.has(key))void fetchTracks(item);}else openedAlbums.delete(key);});
