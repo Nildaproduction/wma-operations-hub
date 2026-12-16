@@ -1,5 +1,5 @@
 {
-  "version": "6.5.0",
-  "release": "LIVY 6.5 — Catalogue redesign",
-  "notes": "Selected dark plum and WMA pink interface: artist profiles, release artwork when available, original and WMA upload dates, progress bars, responsive track cards, individual and release completion, and direct mobile navigation."
+  "version": "6.5.1",
+  "release": "LIVY 6.5.1 — Artist portraits",
+  "notes": "Automatically displays identifiable Apple Music artist portraits for verified profiles when available. Initials remain when no verified image is available. Existing theme and catalogue unchanged."
 }
