@@ -1,5 +1,5 @@
 {
-  "version": "6.6.0",
-  "release": "LIVY 6.6 — Music Intelligence",
-  "notes": "Catalogue metrics, Apple chart fetching, YouTube and TikTok source links and CSV/TSV chart snapshots, official Shazam recognition handoff, persistent categorised song discovery inbox, and Apple Music metadata matching. Live YouTube/TikTok feeds and embedded Shazam recognition are not enabled."
+  "version": "6.6.1",
+  "release": "LIVY 6.6.1 — In-app discovery connections",
+  "notes": "Unified Music Intelligence, automatic chart fetch on opening or selecting a source, server-side YouTube and TikTok connectors requiring credentials, and opt-in microphone song recognition via AudD. No credentials are bundled. Live feeds require setup."
 }
