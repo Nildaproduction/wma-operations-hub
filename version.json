@@ -1,5 +1,5 @@
 {
-  "version": "6.4.1",
-  "release": "LIVY 6.4.1 — Update notification fix",
-  "notes": "Synchronises the installed version with the published version, waits for service worker installation, and prevents repeated update prompts for the same installed release."
+  "version": "6.4.2",
+  "release": "LIVY 6.4.2 — Accurate catalogue dates",
+  "notes": "Apple Music metadata supplies the original release date. Research alone does not set the WMA upload date. Song confirmations set actual WMA dates, releases retain their first confirmed addition date, and weekly reporting separates registered metadata from confirmed uploads."
 }
