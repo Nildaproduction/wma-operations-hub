@@ -1,5 +1,5 @@
 {
-  "version": "6.6.3",
-  "release": "LIVY 6.6.3 — Public legal pages",
-  "notes": "Adds public Terms of Service and Privacy Policy pages, visible links from the app, and offline caching of the legal pages. No changes to music discovery or catalogue data."
+  "version": "6.6.4",
+  "release": "LIVY 6.6.4 — Computer audio recognition",
+  "notes": "Recognise songs playing from a shared browser tab or supported computer audio source, or microphone. Audio-only WAV capture, silence detection, cancellation and simplified recognition controls. Browser sharing permission required; no screen images are sent."
 }
