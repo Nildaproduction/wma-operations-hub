@@ -1,5 +1,5 @@
 {
-  "version": "6.8.8",
-  "release": "LIVY 6.8.8 — Listen Classic",
-  "notes": "Restores original native MediaRecorder microphone capture with current animated logo, offline queue, automatic saving, correct native audio filenames and identified-only Tracked history. Earlier unmatched records hidden; no catalogue deletion."
+  "version": "6.9.0",
+  "release": "LIVY 6.9 — Adaptive Listen",
+  "notes": "Native microphone capture in up to three independent 10-second sections, first match lookup while recording continues, two-section agreement, conflicting-result protection, and offline session recovery. Up to three AudD requests per session; identified-only Tracked."
 }
