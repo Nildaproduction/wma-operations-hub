@@ -16,6 +16,7 @@ const active=()=>page==='analytics';
 const feed=async payload=>{await refresh();return request('/functions/v1/livy-intelligence-feeds',{method:'POST',body:JSON.stringify(payload)});};
 async function fetchPlatform(force=false){
  if(!active()||!session||chartBusy||!['apple','youtube','tiktok'].includes(tab))return;
+ if(navigator.onLine===false){message='Offline · showing saved charts. Live retrieval resumes online.';originalDraw();return;}
  const source=tab,region=country,key=session.user.id+':'+source+':'+region;
  const last=chartAttempts.get(key)||0;if(!force&&Date.now()-last<900000)return;
  chartAttempts.set(key,Date.now());
@@ -78,6 +79,7 @@ async function captureWav(stream,context,job){
 }
 async function listen(mode='mic'){
  if(recognitionBusy||!session)return;
+ if(navigator.onLine===false){message='Song recognition requires internet. Saved discoveries are available offline.';draw();return;}
  const devices=navigator.mediaDevices,AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx||(mode==='computer'?!devices?.getDisplayMedia:!devices?.getUserMedia)){message=mode==='computer'?'Computer audio is not supported in this browser. Open LIVY in Microsoft Edge or Chrome.':'Microphone capture is unavailable.';draw();return;}
  if(!confirm('Send a short audio sample to AudD to identify the song? Recognition uses your provider allowance.'))return;
@@ -192,7 +194,9 @@ async function lookup(id){
  if(matchBusy)return;const r=records(db).find(x=>x.id===id);if(!r)return;const user=session?.user.id;matchingId=id;matches=[];matchBusy=true;draw();
  try{const params=new URLSearchParams({term:r.artist+' '+r.title,entity:'song',country:country.toUpperCase(),limit:'15'});const response=await fetch('https://itunes.apple.com/search?'+params,{signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Apple search returned '+response.status);const data=await response.json();if(session?.user.id!==user)return;matches=(data.results||[]).filter(x=>x.wrapperType==='track'&&x.trackName&&x.artistName).sort((a,b)=>Number(norm(b.trackName)===norm(r.title)&&norm(b.artistName)===norm(r.artist))-Number(norm(a.trackName)===norm(r.title)&&norm(a.artistName)===norm(r.artist)));}catch(e){message='Metadata lookup unavailable: '+e.message;}finally{matchBusy=false;if(page==='analytics')draw();}
 }
-const originalDraw=draw;draw=function(){originalDraw();if(active()&&session&&!chartBusy&&tab!=='shazam'){const k=session.user.id+':'+tab+':'+country;if(Date.now()-(chartAttempts.get(k)||0)>=900000)void fetchPlatform();}};
+const originalDraw=draw;draw=function(){originalDraw();if(active()&&session&&navigator.onLine!==false&&!chartBusy&&tab!=='shazam'){const k=session.user.id+':'+tab+':'+country;if(Date.now()-(chartAttempts.get(k)||0)>=900000)void fetchPlatform();}};
 window.LivyIntelligence={draw,parseChart,addDiscovery,encodeWav};
+window.addEventListener('online',()=>{if(active()){chartAttempts.clear();draw();}});
+window.addEventListener('offline',()=>{if(active()){message='Offline · saved charts and discoveries remain available.';draw();}});
 setInterval(()=>{if(captureJob&&(!active()||!session||session.user.id!==owner||tab!=='shazam'))stopCapture(captureJob);},500);
 })();
