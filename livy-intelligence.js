@@ -36,7 +36,9 @@ async function checkProviders(){
  catch(e){providerMessage=e.message;}
  if(active())draw();
 }
-let captureJob=null, latestSample='', recognitionState=null;
+let captureJob=null, latestSample='', recognitionState=null, samplePreview=null, previewTimer=null;
+function clearPreview(){clearTimeout(previewTimer);if(samplePreview){const player=$('miSamplePlayer');if(player){player.pause();player.removeAttribute('src');player.load();}URL.revokeObjectURL(samplePreview.url);samplePreview=null;}}
+function rememberPreview(sample,blob,user){clearPreview();samplePreview={url:URL.createObjectURL(blob),seconds:sample.seconds,rms:sample.rms,user};previewTimer=setTimeout(()=>{clearPreview();if(active()&&tab==='shazam'&&!captureJob)originalDraw();},120000);}
 function chosenMode(){return 'mic';}
 function recognitionUpdate(event){if(!session||event.user!==session.user.id||event.id!==latestSample)return;recognitionState=event;message=event.text||'';if(active()&&tab==='shazam'&&!captureJob)originalDraw();}
 function livyRecognitionLogo(){
@@ -54,7 +56,9 @@ function recognitionHTML(){
  '<p id="miRecognitionMessage" role="status" aria-live="polite">'+E(message||'')+'</p>'+
  (recognitionState?.status==='identified'?'<div class="mi-discovery mi-current-match">'+(safeUrl(recognitionState.match?.artwork)?'<img class="mi-match-art" alt="" src="'+E(safeUrl(recognitionState.match.artwork))+'">':'')+'<div class="mi-title"><strong>'+E(recognitionState.match?.title)+'</strong><small>'+E(recognitionState.match?.artist)+'</small><small>Saved automatically to Tracked</small></div><button data-mi-review-tracked="'+E(recognitionState.discoveryId||'')+'">Review</button></div>':'')+
  (!listening&&navigator.mediaDevices?.getDisplayMedia&&!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'<button id="miSystemAudio" type="button" class="mi-secondary-source">Identify computer audio instead</button>':'')+
- '<small class="muted">Play music near your device and tap the logo. Offline recordings are identified when you reconnect. Powered by AudD.</small></section>'+(window.LivyAudioQueue?.html()||'');
+ (!listening?'<button id="miTestMic" type="button" class="mi-secondary-source">Test microphone · no recognition request</button>':'')+
+ (!listening&&samplePreview&&samplePreview.user===session?.user.id?'<div class="panel" style="max-width:580px;margin:12px auto;text-align:left"><strong>What LIVY actually recorded</strong><p class="muted">'+samplePreview.seconds.toFixed(1)+' seconds · '+(20*Math.log10(Math.max(samplePreview.rms,1e-8))).toFixed(0)+' dBFS input level. Listen to check clarity. This temporary preview stays on this device and expires after two minutes.</p><audio id="miSamplePlayer" controls preload="none" style="width:100%" src="'+E(samplePreview.url)+'"></audio><button id="miClearSample" type="button">Remove preview</button></div>':'')+
+ '<small class="muted">Play music on a nearby speaker and tap the logo. Offline recordings are identified when you reconnect. Powered by AudD.</small></section>'+(window.LivyAudioQueue?.html()||'');
 }
 function updateCaptureMeter(job,count,rate,piece){
  let square=0;for(let k=0;k<piece.length;k++)square+=piece[k]*piece[k];
@@ -90,23 +94,23 @@ async function captureWav(stream,context,job){
   await new Promise((resolve,reject)=>{
    let timer;let finished=false;
    const finish=(error)=>{if(finished)return;finished=true;clearTimeout(timer);job.stop=null;processor.onaudioprocess=null;audio.forEach(t=>t.removeEventListener('ended',ended));error?reject(error):resolve();};
-   const ended=()=>finish(count>=context.sampleRate*3?null:Error('Audio sharing stopped too early.'));
+   const ended=()=>finish(count>=context.sampleRate*8?null:Error('Recording interrupted before enough audio was captured. Keep LIVY open and try again.'));
    job.stop=()=>finish(Error('Recognition cancelled.'));
    audio.forEach(t=>t.addEventListener('ended',ended));
    processor.onaudioprocess=e=>{if(job.cancelled)return finish(Error('Recognition cancelled.'));const data=e.inputBuffer.getChannelData(0),remaining=limit-count;if(remaining<=0)return finish();const piece=new Float32Array(data.subarray(0,remaining));chunks.push(piece);count+=piece.length;updateCaptureMeter(job,count,context.sampleRate,piece);if(count>=limit)finish();};
    source.connect(processor);processor.connect(mute);mute.connect(context.destination);
-   timer=setTimeout(()=>finish(count>=context.sampleRate*3?null:Error('No usable audio received.')),12000);
+   timer=setTimeout(()=>finish(count>=context.sampleRate*8?null:Error('Microphone did not provide enough audio. Keep LIVY open and check audio permissions.')),15000);
   });
   return encodeWav(chunks,context.sampleRate);
  }finally{processor.disconnect();source.disconnect();mute.disconnect();}
 }
-async function listen(mode='mic'){
+async function listen(mode='mic',testOnly=false){
  if(recognitionBusy||!session)return;
  const devices=navigator.mediaDevices,AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx||(mode==='computer'?!devices?.getDisplayMedia:!devices?.getUserMedia)){message=mode==='computer'?'Computer audio is not supported in this browser. Open LIVY in Microsoft Edge or Chrome.':'Microphone capture is unavailable.';draw();return;}
  // The explicitly labelled recognition button authorises one audio sample; browser permissions still apply.
  const user=session.user.id,job={cancelled:false,stream:null,context:null,stop:null,stage:'permission',seconds:0,level:0,abort:new AbortController()};
- captureJob=job;recognitionBusy=true;recognitionResult=null;recognitionState=null;latestSample='';message=mode==='computer'?'Choose a tab or screen and enable audio sharing.':'Starting microphone…';
+ clearPreview();captureJob=job;recognitionBusy=true;recognitionResult=null;recognitionState=null;latestSample='';message=mode==='computer'?'Choose a tab or screen and enable audio sharing.':'Starting microphone…';
  let stream,context,previousAudioType=null;
  const valid=()=>!job.cancelled&&session?.user.id===user&&active()&&tab==='shazam';
  try{
@@ -124,9 +128,12 @@ async function listen(mode='mic'){
   stream.getTracks().forEach(t=>t.stop());job.stream=null;stream=null;
   await context.close();job.context=null;context=null;
   if(!valid())return;
-  if(sample.seconds<3||sample.rms<0.00015)throw Error('The microphone received very little sound. Move closer to the music, check your microphone and try again.');
+  if(sample.seconds<8)throw Error('Recording too short. Keep LIVY open and try again.');
   if(!valid())return;
-  latestSample=uid();await window.LivyAudioQueue.enqueue(new Blob([sample.buffer],{type:'audio/wav'}),user,latestSample);
+  const blob=new Blob([sample.buffer],{type:'audio/wav'});rememberPreview(sample,blob,user);
+  if(testOnly){message='Microphone test complete. Play the recorded sample below. No recognition request sent.';return;}
+  if(sample.rms<0.00015)throw Error('The microphone received very little sound. Listen to the sample below and check your microphone.');
+  latestSample=uid();await window.LivyAudioQueue.enqueue(blob,user,latestSample);
   recognitionState={id:latestSample,status:'queued'};message=navigator.onLine===false?'Saved offline. Identification resumes online.':conflict?'Recording saved. Resolve the workspace sync conflict to identify it.':'Recording saved. Connecting to recognition service…';
   void window.LivyAudioQueue.process(false,latestSample);
  }catch(e){if(!job.cancelled)message=e.name==='NotAllowedError'?'Audio permission denied or cancelled. Allow microphone access in your browser and tap again.':e.message;}
@@ -179,7 +186,7 @@ function inboxHTML(){const rows=records(db).filter(r=>filter==='all'||r.category
 function matchHTML(){if(!matchingId)return '';return '<section class="panel"><h3>Confirm Apple Music match</h3><p>Choose the correct recording. This saves discovery metadata, not an upload confirmation.</p>'+
  (matchBusy?'<p>Searching…</p>':matches.length?matches.map((m,i)=>'<div class="mi-discovery"><div class="mi-title"><strong>'+E(m.trackName)+'</strong><small>'+E(m.artistName)+' · '+E(m.collectionName)+'</small><small>'+E(m.primaryGenreName)+' · '+E(String(m.releaseDate||'').slice(0,10))+'</small></div><button data-mi-choose="'+i+'">Use this match</button></div>').join(''):'<p>No matches returned. Try Research.</p>')+'<button id="miCloseMatch">Close</button></section>';}
 function draw(){
- if(page!=='analytics'||!session)return;const user=session.user.id;if(owner!==user){owner=user;matches=[];matchingId='';message='';recognitionResult=null;recognitionState=null;latestSample='';providerMessage='';chartAttempts.clear();}
+ if(page!=='analytics'||!session)return;const user=session.user.id;if(owner!==user){clearPreview();owner=user;matches=[];matchingId='';message='';recognitionResult=null;recognitionState=null;latestSample='';providerMessage='';chartAttempts.clear();}
  const view=$('view'),snapshot=chartSnapshot(),rows=snapshot?.rows||[];
  view.innerHTML='<div class="mi-hero"><h2>Music Intelligence</h2><p>Discover music, organise trends and prepare your WMA catalogue.</p></div><div class="cards"><div class="metric"><small>Registered tracks</small><strong>'+catalogueTotal()+'</strong></div><div class="metric"><small>Confirmed WMA uploads</small><strong>'+uploadedTotal()+'</strong></div><div class="metric"><small>Saved discoveries</small><strong>'+records(db).length+'</strong></div><div class="metric"><small>To add to WMA</small><strong>'+records(db).filter(r=>r.category==='To add to WMA'&&r.status!=='done').length+'</strong></div></div>'+
  '<div class="tools mi-tabs">'+Object.entries(sources).map(([id,s])=>'<button data-mi-tab="'+id+'" class="'+(tab===id?'primary':'')+'">'+E(s.name)+'</button>').join('')+'</div><div class="tools"><button id="miConnections">Check provider connections</button><small>'+E(providerMessage)+'</small></div><p id="miStatus" role="status" aria-live="polite">'+E(tab==='shazam'?'':message)+'</p>'+
@@ -196,6 +203,8 @@ function draw(){
  $('miConnections').onclick=checkProviders;
  if($('miIdentify'))$('miIdentify').onclick=()=>{if(captureJob){stopCapture(captureJob);message='Recognition cancelled.';draw();}else void listen('mic');};
  if($('miSystemAudio'))$('miSystemAudio').onclick=()=>void listen('computer');
+ if($('miTestMic'))$('miTestMic').onclick=()=>void listen('mic',true);
+ if($('miClearSample'))$('miClearSample').onclick=()=>{clearPreview();draw();};
  if($('miProcessQueue'))$('miProcessQueue').onclick=()=>void window.LivyAudioQueue.process(true);
  view.querySelectorAll('[data-mi-delete-audio]').forEach(b=>b.onclick=()=>void window.LivyAudioQueue.remove(b.dataset.miDeleteAudio));
  view.querySelectorAll('[data-mi-review-tracked]').forEach(b=>b.onclick=()=>openDiscovery(b.dataset.miReviewTracked));
@@ -223,5 +232,6 @@ function openTracked(id=''){page='analytics';tab='shazam';query='';render();if(i
 window.LivyIntelligence={draw,parseChart,addDiscovery,encodeWav,recognitionUpdate,openDiscovery,refreshTracked:()=>{if(active()&&tab==='shazam'&&!captureJob)originalDraw();},openTracked};
 window.addEventListener('online',()=>{if(active()){chartAttempts.clear();draw();}});
 window.addEventListener('offline',()=>{if(active()){message='Offline · saved charts and discoveries remain available.';draw();}});
-setInterval(()=>{if(captureJob&&(!active()||!session||session.user.id!==owner||tab!=='shazam'))stopCapture(captureJob);},500);
+setInterval(()=>{if(captureJob&&(!active()||!session||session.user.id!==owner||tab!=='shazam'))stopCapture(captureJob);if(samplePreview&&(!active()||!session||session.user.id!==samplePreview.user||tab!=='shazam'))clearPreview();},500);
+window.addEventListener('pagehide',clearPreview);
 })();
