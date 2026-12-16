@@ -1,5 +1,5 @@
 {
-  "version": "6.5.3",
-  "release": "LIVY 6.5.3 — Catalogue repair and cover export",
-  "notes": "Resolve matching Apple Music editions using tracklists, repair older metadata, preserve WMA upload dates, merge provable duplicates, classify releases including the Three Hearts EP override, and export rights-cleared square covers at 3000 × 3000."
+  "version": "6.5.4",
+  "release": "LIVY 6.5.4 — Upload confirmation fix",
+  "notes": "Link uniquely matching manually entered releases to verified Apple Music metadata even when the old recorded date is incorrect. Preserve existing upload confirmations, recognise equivalent loaded editions, and display errors beside the Done button rather than silently leaving tracks pending."
 }
