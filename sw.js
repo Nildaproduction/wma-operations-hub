@@ -1,6 +1,6 @@
 /* LIVY PWA worker. Increment CACHE_VERSION with each public release. */
-const CACHE_VERSION = 'wma-cloud-v45';
-const RELEASE_VERSION = '6.8.3';
+const CACHE_VERSION = 'wma-cloud-v46';
+const RELEASE_VERSION = '6.8.4';
 const ASSETS = ['./', './index.html', './terms.html', './privacy.html', './app-update.js', './livy-operations.js', './livy-ai-gemini.js', './livy-meeting-room.js', './livy-executive.js', './livy-research.js', './livy-catalogue-browser.js', './livy-upload-queue.js', './livy-playlist-scanner.js', './livy-playlist-recs.js', './livy-media-assets.js', './livy-intelligence.js', './livy-audio-queue.js', './livy-suite.js', './livy-office.svg', './livy-glass.css', './radar-ui.js', './manifest.json', './version.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
@@ -49,4 +49,4 @@ self.addEventListener('fetch', event => {
 });
 
 
-self.addEventListener('notificationclick',event=>{event.notification.close();const data=event.notification.data||{};event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});const client=clients.find(c=>c.url.startsWith(self.registration.scope));if(client){await client.focus();client.postMessage({type:'LIVY_NOTIFICATION_OPEN',destination:data.destination,artistId:data.artistId});}else await self.clients.openWindow('./index.html');})());});
+self.addEventListener('notificationclick',event=>{event.notification.close();const data=event.notification.data||{};event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});const client=clients.find(c=>c.url.startsWith(self.registration.scope));if(client){await client.focus();client.postMessage({type:'LIVY_NOTIFICATION_OPEN',destination:data.destination,artistId:data.artistId,notificationId:data.notificationId,userId:data.userId});}else await self.clients.openWindow('./index.html'+(data.notificationId?'?livyNotice='+encodeURIComponent(data.notificationId):''));})());});
