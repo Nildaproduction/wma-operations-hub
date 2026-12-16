@@ -658,6 +658,7 @@ async function renderRadar(view) {
     radar.releases = Array.isArray(radar.releases) ? radar.releases : [];
     radar.scan_errors = Array.isArray(radar.scan_errors) ? radar.scan_errors : [];
     radarCache = radar;
+    if (currentPage === 'analytics' && window.LivyIntelligence) { window.LivyIntelligence.draw(); return; }
     if (currentPage === 'analytics') {
       view.innerHTML = `<h2>Music Intelligence</h2><div class="panel"><h3>Verified streaming totals: unavailable</h3>` +
         `<p>Public Apple Music and Spotify discovery data do not provide combined stream counts. No estimated streams are displayed.</p>` +
