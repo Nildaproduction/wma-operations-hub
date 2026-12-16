@@ -1,5 +1,5 @@
 {
-  "version": "6.8.4",
-  "release": "LIVY 6.8.4 — Ambient listening and inbox navigation",
-  "notes": "Record-focused audio session where supported, music-friendly microphone constraints, quiet-sample normalisation and live input feedback. Notification Open routes to exact Tracked recognition, release, briefing, upload queue, report or update; existing notification history retained."
+  "version": "6.8.5",
+  "release": "LIVY 6.8.5 — Safe notification synchronisation",
+  "notes": "Merge equivalent notification events created independently on different devices, preserve earliest event timestamp and read status, retry sync conflicts safely. Catalogue conflicts still require review; no existing data overwritten."
 }
