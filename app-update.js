@@ -2,7 +2,7 @@
    Background checks remain silent unless a newer published version exists. */
 (() => {
   'use strict';
-  const CURRENT_VERSION = '6.3.0';
+  const CURRENT_VERSION = '6.4.1';
   const VERSION_URL = './version.json';
   const SERVICE_WORKER_URL = './sw.js';
   const banner = document.getElementById('livyUpdateBanner');
@@ -110,9 +110,29 @@
       registration = registration || await navigator.serviceWorker.getRegistration('./');
       if (!registration) registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await registration.update();
-      const waiting = registration.waiting;
+      let waiting = registration.waiting;
+      // update() can resolve before the new worker finishes installing.
+      if (!waiting && registration.installing) {
+        const worker = registration.installing;
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => { worker.removeEventListener('statechange', onState); reject(Error('Update installation timed out')); }, 45000);
+          function onState() {
+            if (!['installed', 'activated', 'redundant'].includes(worker.state)) return;
+            clearTimeout(timeout); worker.removeEventListener('statechange', onState);
+            if (worker.state === 'redundant') reject(Error('Update worker could not install')); else resolve();
+          }
+          worker.addEventListener('statechange', onState); onState();
+        });
+        waiting = registration.waiting;
+      }
       if (waiting) {
         waiting.postMessage({ type: 'LIVY_SKIP_WAITING' });
+        // Allow retry instead of leaving an indefinite installing state.
+        setTimeout(() => {
+          if (!applying) return;
+          applying = false; button.disabled = false; button.textContent = 'Retry update';
+          setBanner('Update activation is taking longer than expected. Retry when online.');
+        }, 45000);
         return; // controllerchange reloads after activation
       }
       if (navigator.serviceWorker.controller) {
