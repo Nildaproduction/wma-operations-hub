@@ -40,7 +40,7 @@ async function process(force=false,priorityId=''){
    }
    if(m?.title&&m?.artist)window.LivySuite?.notifyMatch(row.id,m.title,m.artist);
    await op('readwrite',s=>s.delete(row.id));
-   const recorded=h.find(x=>x.id===row.id);state(row,recorded?.status||'unidentified',recorded?.status==='identified'?'Automatically saved to Tracked and your discovery inbox.':'No match in the recognition database. Try another section.',{match:m,discoveryId:recorded?.discoveryId||''});
+   const recorded=h.find(x=>x.id===row.id);state(row,recorded?.status||'unidentified',recorded?.status==='identified'?'Automatically saved to Tracked and your discovery inbox.':'AudD could not identify this recording. Play the captured sample to check its clarity, or try another section of the song.',{match:m,discoveryId:recorded?.discoveryId||''});
   }catch(e){row.error=String(e.message||e).slice(0,250);row.retryAt=Date.now()+300000;await op('readwrite',s=>s.put(row));state(row,'error','Recording retained · '+row.error);continue;}
  }};
  try{if(navigator.locks)await navigator.locks.request('livy-audio-'+user,{ifAvailable:true},async lock=>{if(lock)await run();else if(priorityId){const row=(await rows(user)).find(x=>x.id===priorityId);if(row)state(row,'queued','Recording saved. Another LIVY window is processing audio.');}});else await run();}catch(e){console.warn('Recognition queue:',e.message);}finally{working=false;await update();window.LivySuite?.refreshUI();const next=rerunId;rerunId='';if(next)void process(false,next);}
