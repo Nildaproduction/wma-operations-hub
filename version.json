@@ -1,5 +1,5 @@
 {
-  "version": "6.8.5",
-  "release": "LIVY 6.8.5 — Safe notification synchronisation",
-  "notes": "Merge equivalent notification events created independently on different devices, preserve earliest event timestamp and read status, retry sync conflicts safely. Catalogue conflicts still require review; no existing data overwritten."
+  "version": "6.8.6",
+  "release": "LIVY 6.8.6 — Resilient multi-device sync",
+  "notes": "Compact retained merge baselines, stable automatic task IDs, concurrent additions and notification merging, retry on cloud-write races, field-level conflict review, and safe update recovery. Real incompatible edits remain protected."
 }
