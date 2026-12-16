@@ -1,5 +1,5 @@
 {
-  "version": "6.5.4",
-  "release": "LIVY 6.5.4 — Upload confirmation fix",
-  "notes": "Link uniquely matching manually entered releases to verified Apple Music metadata even when the old recorded date is incorrect. Preserve existing upload confirmations, recognise equivalent loaded editions, and display errors beside the Done button rather than silently leaving tracks pending."
+  "version": "6.5.5",
+  "release": "LIVY 6.5.5 — Recent releases",
+  "notes": "Recent releases from 16 December 2026 appear inside monitored artist cards. Live Apple Music checks add new discoveries to the existing upload queue; saved detections from connected platforms appear separately. Older discography remains available."
 }
