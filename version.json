@@ -1,5 +1,5 @@
 {
-  "version": "6.7.0",
-  "release": "LIVY 6.7 — Offline workspace",
-  "notes": "Opt-in trusted-device offline reopening, local work queue, automatic reconnect sync, conservative three-way workspace merge, conflict backup, offline charts and saved Radar snapshot. Live searches, recognition, AI and Radar changes still require internet."
+  "version": "6.7.1",
+  "release": "LIVY 6.7.1 — LIVY Listen",
+  "notes": "Original animated LIVY recognition logo as a single tap-to-listen button, remembered audio source, recording progress and live audio meter, higher-quality WAV, and simplified recognition interface. Browser permissions and AudD matching still required."
 }
