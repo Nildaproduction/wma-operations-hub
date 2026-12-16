@@ -371,3 +371,80 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
  .ex-entry-actions{justify-content:start}
  .ex-connections{grid-template-columns:1fr}
 }
+
+
+/* LIVY 6.5 — selected catalogue concept; dark plum and WMA pink retained. */
+:root{--livy-pink:#ff387e;--livy-success:#58e59a}
+#workspace>header{background:linear-gradient(130deg,rgba(35,17,40,.92),rgba(20,13,29,.94));}
+#workspace .brandline h1{letter-spacing:-.8px}
+#workspace nav button.active{background:linear-gradient(115deg,#df255d,#f13e79);color:#fff;border-color:#ff6498}
+#livyMobileNav{background:linear-gradient(165deg,#1e152c,#35172e)!important}
+#livyMobileNav button.active{color:#fff;background:linear-gradient(145deg,#a91c59,#dd2871)!important;box-shadow:0 4px 14px #f52e7833;border-radius:16px}
+.livy-artist-hero{display:flex;align-items:center;gap:12px;padding:18px 2px;margin:12px 0}
+.livy-back{flex:0 0 42px;font-size:26px;line-height:1}
+.livy-artist-avatar{width:62px;height:62px;flex:0 0 62px;display:grid;place-items:center;font-size:27px;font-weight:800;border-radius:50%;background:linear-gradient(145deg,#67314b,#30203d);border:1px solid #ad688a}
+.livy-artist-info{flex:1;min-width:0}
+.livy-artist-info h2{margin:0 0 5px;font-size:clamp(24px,5vw,34px);letter-spacing:-.7px;overflow-wrap:anywhere}
+.livy-artist-info p{margin:6px 0 0;color:var(--livy-muted);font-size:13px}
+.livy-verified{display:inline-flex;align-items:center;gap:4px;color:#86f0b6;background:rgba(38,135,85,.22);border:1px solid #478d6a66;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:650}
+.livy-verified[hidden]{display:none!important}
+.livy-release-card{background:linear-gradient(145deg,rgba(65,35,68,.85),rgba(32,20,45,.84))!important;border:1px solid #985b8b66;border-radius:23px;padding:14px;overflow:hidden}
+.catalogue-release>.livy-release-heading{display:grid;grid-template-columns:88px minmax(0,1fr) 20px;align-items:center;gap:12px;list-style:none;padding:0}
+.catalogue-release>.livy-release-heading::before,.catalogue-release>.livy-release-heading::marker{content:none!important}
+.livy-release-heading::-webkit-details-marker{display:none}
+.catalogue-release[open]>.livy-release-heading{grid-template-columns:minmax(95px,32%) minmax(0,1fr) 18px;align-items:start}
+.livy-cover{display:grid;place-items:center;width:100%;aspect-ratio:1;background:linear-gradient(145deg,#783454,#302243);border:1px solid #c484ac44;border-radius:15px;overflow:hidden;color:#f5c8dc;font-size:32px}
+.livy-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.livy-release-heading-text{display:grid;gap:7px;min-width:0;overflow-wrap:anywhere}
+.catalogue-release .livy-release-heading-text strong{font-size:clamp(20px,4.8vw,28px);line-height:1.12;letter-spacing:-.5px}
+.catalogue-release .livy-release-heading-text>span{opacity:1;color:#eadbe9}
+.livy-release-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13px}
+.livy-type{border-radius:99px;background:#ffffff1c;padding:4px 9px;font-weight:650}
+.catalogue-release .livy-apple-source{color:#99f1bd!important;font-size:12px}
+.livy-release-chevron{align-self:center;color:#e6b5d5}
+.catalogue-release[open] .livy-release-chevron{transform:rotate(180deg)}
+.livy-release-body{padding-top:14px}
+.livy-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.livy-date-card{display:flex;align-items:flex-start;gap:8px;min-width:0;border:1px solid #c578ad33;border-radius:14px;padding:11px 9px;background:#ff92be0c}
+.livy-date-card>div{min-width:0;display:grid;gap:4px}
+.livy-date-card strong{font-size:clamp(14px,3.8vw,19px);line-height:1.15;overflow-wrap:anywhere}
+.livy-date-card small{font-size:11px;line-height:1.25}
+.livy-date-icon{font-size:22px;line-height:1;color:var(--livy-pink)}
+.livy-date-upload{background:#58e59a0b;border-color:#58e59a30}
+.livy-date-upload .livy-date-icon{color:var(--livy-success)}
+.livy-progress-card{margin-top:10px;padding:12px;border-radius:14px;border:1px solid #d99bcb29;background:#ffffff06}
+.livy-progress-head,.livy-progress-line,.livy-track-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.livy-progress-head strong,.livy-track-heading h3{flex:1;margin:0}
+.livy-progress-line{margin-top:10px;flex-wrap:nowrap}
+.livy-progress-line progress{flex:1;min-width:0;width:100%;height:10px;appearance:none;accent-color:var(--livy-success);border-radius:99px;overflow:hidden}
+.livy-progress-line progress::-webkit-progress-bar{background:#ffffff19;border-radius:99px}
+.livy-progress-line progress::-webkit-progress-value{background:var(--livy-success);border-radius:99px}
+.livy-progress-line progress::-moz-progress-bar{background:var(--livy-success)}
+.livy-progress-card>small{display:block;margin-top:6px}
+.livy-track-heading{margin:19px 0 9px}
+.livy-track-heading button{color:#ff9fc5;border-color:#ff448877}
+.livy-tracks{display:grid;gap:6px}
+.livy-track{display:grid;grid-template-columns:19px 42px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:9px;border:1px solid #cb8fbd30;border-radius:14px;background:#ffffff05;min-width:0}
+.livy-track-no{font-size:12px;color:#cdb8ce}
+.livy-cover-sm{width:42px;border-radius:9px;font-size:18px}
+.livy-track-title{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.livy-track-title strong{font-size:14px;line-height:1.15}
+.livy-track-title small{font-size:11px}
+.livy-upload-ok{color:var(--livy-success)}
+.livy-track-done{min-height:40px;padding:7px 10px;font-size:12px;background:#f13e7024;border-color:#f13e7060;color:#ffc7dc;white-space:nowrap}
+.livy-track-done.is-done{background:#58e59a19;border-color:#58e59a44;color:#a8f6c8}
+.livy-track-more{position:relative}
+.catalogue-release .livy-track-more summary{display:block;padding:8px 3px;list-style:none;cursor:pointer;font-size:19px}
+.catalogue-release .livy-track-more summary::before{content:none}
+.livy-track-more[open]{grid-column:1/-1}
+.livy-track-more .tools{padding:8px;border-top:1px solid #ffffff15}
+.livy-release-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.livy-release-actions>a,.livy-release-actions>button{flex:1 1 155px;min-height:44px;border-radius:13px;padding:11px 10px;text-align:center;display:grid;place-items:center;text-decoration:none;font-weight:650;font-size:13px}
+.livy-release-actions>a{border:1px solid #ff4a8e;color:#ffc0d9}
+.livy-release-actions .primary{background:linear-gradient(135deg,#ff4b91,#d91861)!important}
+.livy-release-complete{color:#91f3b9;opacity:1!important;background:#58e59a16;border-color:#58e59a3b}
+.livy-release-options{margin-top:14px;border-top:1px solid #ffffff16;padding-top:9px}
+.catalogue-release .livy-release-options summary{font-size:13px;color:#dfbcd7;cursor:pointer}
+#uploadQueuePanel{border-color:#f13e7055}
+@media(max-width:420px){.livy-release-card{padding:11px}.livy-track{grid-template-columns:15px 34px minmax(0,1fr) auto auto;gap:5px;padding:8px 6px}.livy-cover-sm{width:34px}.livy-date-card{padding:9px 7px;gap:5px}.livy-date-icon{font-size:18px}.livy-track-done{padding:6px 8px}.livy-artist-avatar{width:48px;height:48px;flex-basis:48px}.livy-artist-hero{gap:9px}}
+@media(min-width:800px){.catalogue-release[open]>.livy-release-heading{grid-template-columns:150px minmax(0,1fr) 22px}.livy-release-card{padding:20px}.livy-track{padding:12px}.livy-release-body{padding-top:20px}}
