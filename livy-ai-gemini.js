@@ -58,7 +58,9 @@ function markup() {
  '<button class="primary" type="button" id="livyAiExtract"'+(state.busy?' disabled':'')+'>Analyse image with Gemini</button>':'')+
  '</section>'+
  (state.draft?'<section class="panel"><h3>Review extracted metadata</h3>'+
- '<p class="muted">Verify the visible artist, release and track information. Unknown values are not filled automatically. Saving creates local pending catalogue records only.</p>'+
+ '<p class="muted">Research missing metadata from public catalogues, then review the matching release edition before saving.</p><button type="button" id="livyAiResearch">Research full release & tracklist</button>'+
+ (draft.trackCount?'<p>'+E(draft.trackCount)+' tracks reported by source · '+E((draft.tracks||[]).length)+' retrieved</p>':'')+
+ (draft.sources||[]).map(s=>{let u;try{u=new URL(s.url)}catch{return ''}return u.protocol==='https:'&&['music.apple.com','itunes.apple.com','musicbrainz.org','www.deezer.com'].includes(u.hostname)?'<p><a target="_blank" rel="noopener" href="'+E(u.href)+'">'+E(s.name)+'</a></p>':''}).join('')+
  '<div class="livy-form">'+
  '<label>Artist<input id="livyAiArtist" maxlength="140" value="'+E(draft.artist||'')+'"></label>'+
  '<label>Release title<input id="livyAiRelease" maxlength="180" value="'+E(draft.releaseTitle||'')+'"></label>'+
@@ -182,7 +184,16 @@ async function extract(){
    const result=await api({mode:'vision',image:state.image});
    if(!result?.draft||typeof result.draft!=='object')throw Error('No usable extraction returned.');
    state.draft=result.draft;
-   state.status='Draft extracted. Review every field before saving.';
+   state.status='Draft extracted. Researching the matching release…';
+   if(state.draft.artist&&state.draft.releaseTitle){
+     try{
+       const found=await api({mode:'research',action:'search',kind:'album',query:state.draft.artist+' '+state.draft.releaseTitle});
+       const clean=x=>String(x||'').replace(/\s*-\s*(single|ep)$/i,'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+       const hits=found.results.filter(x=>clean(x.artist)===clean(state.draft.artist)&&clean(x.releaseTitle)===clean(state.draft.releaseTitle));
+       if(hits.length===1){state.draft=(await api({mode:'research',action:'release',id:hits[0].id})).draft;state.status='Screenshot matched to a public release. Review the edition, sources and complete tracklist.';}
+       else state.status='Screenshot extracted. Use Research full release to select the correct edition.';
+     }catch(e){state.status='Screenshot extracted. Catalogue research unavailable: '+e.message;}
+   }else state.status='Enter the artist and release title, then research the full release.';
  }catch(err){state.error=err.message;}
  finally{state.busy=false;redraw();}
 }
@@ -199,7 +210,7 @@ function formDraft() {
   if(fields.length<2||!Number.isInteger(number)||number<1)number=i+1;
   const songTitle=(fields.length>1?fields[1]:fields[0]).trim().slice(0,180);
   return {title:songTitle,trackNumber:number,features:(fields.length>2?fields.slice(2).join('|'):'').trim().slice(0,200)};
- }).filter(x=>x?.title).slice(0,100);
+ }).filter(x=>x?.title).slice(0,200);
  return {artist,title,type,releaseDate,tracks};
 }
 function saveReview(){
@@ -208,9 +219,12 @@ function saveReview(){
  if(!draft.artist){state.error='Enter and verify the artist name.';redraw();return;}
  if(draft.title&&draft.type==='unknown'){state.error='Choose single, EP or album before saving the release.';redraw();return;}
  if(draft.tracks.length&&!draft.title){state.error='A release title is required before saving its songs.';redraw();return;}
- if(draft.type==='single'&&draft.tracks.length>1){state.error='A single cannot contain this many listed songs. Review the release type.';redraw();return;}
- if(draft.title&&draft.type!=='single'&&draft.tracks.length<(draft.type==='EP'?2:1)){state.error='Verify the tracklist before saving this '+draft.type+'; do not invent song counts.';redraw();return;}
+ 
+ if(draft.title&&draft.type!=='single'&&!state.draft?.trackCount&&draft.tracks.length<1){state.error='Verify the tracklist before saving this '+draft.type+'; do not invent song counts.';redraw();return;}
  if(!confirm('Save these reviewed artist/release/song records in your private WMA catalogue as drafts? No songs will be marked uploaded or distributed.'))return;
+ if(state.draft?.id&&window.LivyResearch){
+   try{window.LivyResearch.importDraft({...state.draft,artist:draft.artist,releaseTitle:draft.title,releaseType:draft.type,releaseDate:draft.releaseDate,tracks:draft.tracks.map((t,i)=>({...state.draft.tracks[i],...t}))});state.draft=null;state.status='Researched release and songs saved. Open Music research or Songs to mark WMA uploads.';redraw();}catch(e){state.error=e.message;redraw();}return;
+ }
  const d=clone(),normalize=x=>String(x||'').trim().toLocaleLowerCase();
  let artist=d.artists.find(x=>normalize(x.name)===normalize(draft.artist)),addedArtists=0,addedReleases=0,addedSongs=0;
  if(!artist){
@@ -263,6 +277,7 @@ function bind(){
  const clear=$('livyAiClear');if(clear)clear.onclick=()=>{state.image=null;state.preview='';state.draft=null;redraw()};
  const extractButton=$('livyAiExtract');if(extractButton)extractButton.onclick=()=>void extract();
  const discard=$('livyAiDiscard');if(discard)discard.onclick=()=>{state.draft=null;redraw()};
+ const research=$('livyAiResearch');if(research)research.onclick=()=>{const d=formDraft();window.LivyResearch?.openRelease(d.artist,d.title,result=>{state.draft=result;page='livy-ai';render();});};
  const save=$('livyAiSave');if(save)save.onclick=saveReview;
 }
 const oldRender=render;
@@ -286,3 +301,4 @@ render=function(){
 };
 window.LivyHeadOfOperations={getState:()=>({hasImage:!!state.image,hasDraft:!!state.draft,recording:state.recording})};
 })();
+

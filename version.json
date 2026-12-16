@@ -1,5 +1,5 @@
 {
-  "version": "6.0.0",
-  "release": "LIVY 6.0 — Unified Head of Operations",
-  "notes": "Consolidated executive command centre, unified owner inbox, recruitment, campaign/partnership/finance/incident/contract records, smart playlist scans and recommendations, AI Vision/Voice & Meeting Room, Apple country chart access and honest connection status. Some integrations require external access."
+  "version": "6.1.0",
+  "release": "LIVY 6.1 — Catalogue research and upload tracking",
+  "notes": "Research screenshot releases, look up artist catalogues, discover Kenyan artists with source evidence, load available tracklists and record individual WMA uploads without duplicate counts. Browser voice retained."
 }

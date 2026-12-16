@@ -1,0 +1,14 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync('index.html','utf8');const ctx={console,URL,Date,Math,JSON,structuredClone};vm.createContext(ctx);
+vm.runInContext(`let db={artists:[],releases:[],songs:[],tasks:[],activity:[]},page='dashboard',selected='';let id=0;const types=['artists','releases','songs','tasks'];const uid=()=>String(++id),today=()=> '2026-12-16',stamp=()=>new Date().toISOString();const clone=()=>JSON.parse(JSON.stringify(db));const commit=d=>(db=d,true);const date=d=>d.toISOString().slice(0,10);const $=()=>null;const esc=String;function render(){};const window={};`,ctx);
+vm.runInContext(html.slice(html.indexOf('function trackCount('),html.indexOf('function week()')),ctx);
+vm.runInContext(fs.readFileSync('livy-research.js','utf8'),ctx);
+const draft={id:'123',artistId:'456',artist:'Test',releaseTitle:'Album',releaseType:'album',releaseDate:'2026-12-01',trackCount:2,checkedAt:'2026-12-16T00:00:00Z',url:'https://music.apple.com/ke/album/123',sources:[],uncertainty:[],tracks:[{title:'One',trackNumber:1,sourceId:'111',features:'Guest',credits:'Test & Guest'},{title:'Two',trackNumber:2,sourceId:'222',features:''}]};ctx.draft=draft;const run=s=>vm.runInContext(s,ctx);
+run('window.LivyResearch.importDraft(draft);window.LivyResearch.importDraft(draft)');assert.equal(run('db.releases.length'),1);assert.equal(run('db.songs.length'),2);assert.equal(run('uploadedTotal()'),0);
+run('window.LivyResearch.markSong(db.songs[0].id,true);window.LivyResearch.markSong(db.songs[0].id,true)');assert.equal(run('uploadedTotal()'),1);assert.equal(run('db.releases[0].uploadStatus'),'not uploaded');
+run('window.LivyResearch.markSong(db.songs[1].id,true)');assert.equal(run('uploadedTotal()'),2);assert.equal(run('db.releases[0].uploadStatus'),'uploaded');
+run('window.LivyResearch.markSong(db.songs[0].id,false)');assert.equal(run('uploadedTotal()'),1);assert.equal(run('db.releases[0].uploadStatus'),'not uploaded');
+run('window.LivyResearch.importDraft(draft)');assert.equal(run('uploadedTotal()'),1);assert.equal(run('db.songs[0].creditedArtists'),'Test & Guest');
+assert.throws(()=>run("window.LivyResearch.importDraft({...draft,releaseType:'unknown'})"),/release type/);
+run("window.LivyResearch.importDraft({...draft,id:'789',releaseTitle:'Album Deluxe',trackCount:10})");assert.equal(run('db.releases.length'),2);assert.equal(run('catalogueTotal()'),12);assert.equal(run('uploadedTotal()'),1);
+console.log('PASS actual catalogue validator, duplicate import, per-song upload, repeated confirmation, full release completion, undo, reimport preservation, unknown type rejection, edition separation, aggregate track counts');
