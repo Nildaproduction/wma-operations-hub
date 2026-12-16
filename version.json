@@ -1,5 +1,5 @@
 {
-  "version": "6.5.1",
-  "release": "LIVY 6.5.1 — Artist portraits",
-  "notes": "Automatically displays identifiable Apple Music artist portraits for verified profiles when available. Initials remain when no verified image is available. Existing theme and catalogue unchanged."
+  "version": "6.5.2",
+  "release": "LIVY 6.5.2 — Automatic tracklists",
+  "notes": "Automatically fills saved albums, EPs and singles with complete Apple Music tracklists, release artwork and original dates when the release can be reliably matched. Existing WMA upload confirmations and dates are retained; missing songs are not marked uploaded without confirmation."
 }
