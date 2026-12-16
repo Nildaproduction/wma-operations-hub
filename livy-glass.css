@@ -451,3 +451,6 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
 
 /* LIVY 6.5.1 — verified artist portraits */
 .livy-artist-avatar{position:relative;overflow:hidden}.livy-artist-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}.livy-artist-list-head{display:flex;align-items:center;gap:12px}.livy-artist-list-head .livy-artist-avatar{width:48px;height:48px;flex:0 0 48px;font-size:20px}.livy-artist-list-head button{min-width:0;overflow-wrap:anywhere;text-align:left}
+
+/* Music intelligence */
+.mi-hero{padding:16px 0}.mi-hero h2{font-size:clamp(24px,4vw,34px);margin:0}.mi-tabs{flex-wrap:wrap;margin:16px 0}.mi-chart{max-height:620px;overflow:auto}.mi-discovery{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #ba7aa42b}.mi-title{flex:1;min-width:120px;display:grid;gap:4px;overflow-wrap:anywhere}.mi-title small{color:var(--livy-muted,#cfc1d1)}.mi-rank{width:32px;font-weight:700;color:#ff95be}.mi-discovery .tools{flex-wrap:wrap}.mi-discovery select{max-width:100%}#miRows{width:100%;box-sizing:border-box}#miStatus{overflow-wrap:anywhere}
