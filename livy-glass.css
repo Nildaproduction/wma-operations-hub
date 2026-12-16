@@ -448,3 +448,6 @@ details[open]>.radar-release-toggle>.radar-chevron{transform:rotate(180deg)}
 #uploadQueuePanel{border-color:#f13e7055}
 @media(max-width:420px){.livy-release-card{padding:11px}.livy-track{grid-template-columns:15px 34px minmax(0,1fr) auto auto;gap:5px;padding:8px 6px}.livy-cover-sm{width:34px}.livy-date-card{padding:9px 7px;gap:5px}.livy-date-icon{font-size:18px}.livy-track-done{padding:6px 8px}.livy-artist-avatar{width:48px;height:48px;flex-basis:48px}.livy-artist-hero{gap:9px}}
 @media(min-width:800px){.catalogue-release[open]>.livy-release-heading{grid-template-columns:150px minmax(0,1fr) 22px}.livy-release-card{padding:20px}.livy-track{padding:12px}.livy-release-body{padding-top:20px}}
+
+/* LIVY 6.5.1 — verified artist portraits */
+.livy-artist-avatar{position:relative;overflow:hidden}.livy-artist-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}.livy-artist-list-head{display:flex;align-items:center;gap:12px}.livy-artist-list-head .livy-artist-avatar{width:48px;height:48px;flex:0 0 48px;font-size:20px}.livy-artist-list-head button{min-width:0;overflow-wrap:anywhere;text-align:left}
