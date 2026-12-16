@@ -1,5 +1,5 @@
 {
-  "version": "6.8.7",
-  "release": "LIVY 6.8.7 — Recognition diagnostics",
-  "notes": "Local playback of the actual submitted recording, microphone test without provider usage, capture duration checks and more accurate no-match feedback. Temporary preview expires after two minutes."
+  "version": "6.8.8",
+  "release": "LIVY 6.8.8 — Listen Classic",
+  "notes": "Restores original native MediaRecorder microphone capture with current animated logo, offline queue, automatic saving, correct native audio filenames and identified-only Tracked history. Earlier unmatched records hidden; no catalogue deletion."
 }
