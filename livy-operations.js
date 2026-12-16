@@ -253,7 +253,7 @@ sync=async function(...args){
  return result;
 };
 function navButton(dest,label,iconName){
- return '<button type="button" data-mobile-destination="'+dest+'" aria-label="'+label+'" class="'+(page===dest?'active':'')+'"><span aria-hidden="true">'+iconName+'</span><small>'+label+'</small></button>';
+ return '<button type="button" data-mobile-destination="'+dest+'" aria-label="'+label+'" class="'+((page===dest||(dest==='artists'&&page==='artist'))?'active':'')+'"><span aria-hidden="true">'+iconName+'</span><small>'+label+'</small></button>';
 }
 function setupMobileNavigation(){
  if(document.getElementById('livyMobileNav'))return;
@@ -280,7 +280,7 @@ function setupMobileNavigation(){
 }
 function redrawMobile(){
  if(!$('livyMobileNav'))return;
- $('livyMobileNav').innerHTML=navButton('dashboard','Home','⌂')+navButton('releases','Music','♫')+navButton('livy','LIVY','◉')+navButton('tasks','Tasks','✓')+navButton('more','More','☰');
+ $('livyMobileNav').innerHTML=navButton('dashboard','Home','⌂')+navButton('artists','Artists','♙')+navButton('releases','Releases','♫')+navButton('tasks','Tasks','✓')+navButton('livy','LIVY','◉')+navButton('more','More','☰');
  $('livyMoreMenu').innerHTML=['command','updates','artists','songs','activity','scanner','radar','analytics'].map(dest=>'<button type="button" data-mobile-destination="'+dest+'">'+(dest==='command'?'Operations':dest==='updates'?'Updates':dest[0].toUpperCase()+dest.slice(1))+'</button>').join('');
 }
 setupMobileNavigation();
