@@ -6,7 +6,7 @@ const html=fs.readFileSync('index.html','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
 const edge=fs.readFileSync('supabase/functions/livy-ai/index.ts','utf8');
-assert.equal(version.version,'6.0.0');
+assert.ok(fs.readFileSync('sw.js','utf8').includes("RELEASE_VERSION = '"+version.version+"'"));
 assert.match(html,/src="\.\/livy-executive\.js"/);
 assert.match(sw,/\.\/livy-executive\.js/);
 assert.match(js,/Operations Inbox/);
@@ -33,7 +33,7 @@ const view={innerHTML:'',querySelectorAll:()=>[]}, nav={querySelector:()=>null,i
 const els={view,nav};
 let committed=null,dialogOpen=false;
 const ctx={
- window:{LivyUpdates:{version:'6.0.0'},LivyPlaylistScanner:{},LivyPlaylistRecommendations:{},LivyMeetingRoom:{open(){dialogOpen=true}}},
+ window:{LivyUpdates:{version:version.version},LivyPlaylistScanner:{},LivyPlaylistRecommendations:{},LivyMeetingRoom:{open(){dialogOpen=true}}},
  document:{getElementById:id=>els[id]||null,querySelectorAll:()=>[]},
  page:'executive',session:{user:{id:'test-owner'}},
  db:{

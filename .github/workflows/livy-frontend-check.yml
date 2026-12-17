@@ -84,3 +84,5 @@ jobs:
         run: node tests/test_livy_meeting_room.js
       - name: Test unified executive operations
         run: node tests/test_livy_executive.js
+      - name: Test native Listen bridge
+        run: node tests/test_native_listen.js

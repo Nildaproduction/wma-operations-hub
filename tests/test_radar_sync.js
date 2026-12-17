@@ -23,7 +23,7 @@ const ctx={
   if(path.length>2000)throw Error('Request failed (500)');
   return [reply];
  },
- radarCache:null,
+ radarCache:null,cacheRadar(){},navigator:{onLine:true},
  encodeURIComponent,JSON,Error
 };
 vm.createContext(ctx);

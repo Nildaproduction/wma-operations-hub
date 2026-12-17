@@ -6,7 +6,7 @@ const ops=fs.readFileSync('livy-executive.js','utf8');
 const index=fs.readFileSync('index.html','utf8');
 const worker=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
-assert.equal(version.version,'6.0.0');
+assert.ok(fs.readFileSync('sw.js','utf8').includes("RELEASE_VERSION = '"+version.version+"'"));
 assert.ok(index.includes('<script src="./livy-playlist-recs.js"></script>'));
 assert.match(worker,/livy-playlist-recs\.js/);
 assert.match(ops,/LivyPlaylistRecommendations/);
