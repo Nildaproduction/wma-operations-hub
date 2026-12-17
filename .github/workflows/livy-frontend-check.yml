@@ -17,6 +17,12 @@ on:
       - 'supabase/config.toml'
       - 'sw.js'
       - 'version.json'
+      - 'livy-track-metadata.js'
+      - 'livy-track-metadata.css'
+      - 'livy-audio-queue.js'
+      - 'livy-intelligence.js'
+      - 'supabase/functions/livy-intelligence-feeds/index.ts'
+      - 'tests/test_tracked_metadata*'
       - '.github/workflows/livy-frontend-check.yml'
   workflow_dispatch:
 jobs:
@@ -86,3 +92,8 @@ jobs:
         run: node tests/test_livy_executive.js
       - name: Test native Listen bridge
         run: node tests/test_native_listen.js
+
+      - name: Test Tracked artwork and platform links
+        run: |
+          node tests/test_tracked_metadata.js
+          node --experimental-strip-types tests/test_tracked_metadata_edge.mjs
