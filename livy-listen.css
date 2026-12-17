@@ -1,0 +1,13 @@
+.mi-mobile-link{display:block;margin:12px 0;color:#ff9cae;font-weight:600;text-align:center}
+.listen-only #workspace{max-width:720px;margin:auto;min-height:100dvh}
+.listen-only #workspace header{position:relative;top:auto}
+.listen-only #workspace header .profile,.listen-only #nav,.listen-only #workspace .hero,.listen-only #workspace header label,.listen-only #briefOpen,.listen-only #suiteInboxButton,.listen-only .mi-hero,.listen-only #view>.cards,.listen-only .mi-tabs,.listen-only #miConnections,.listen-only #miSave,.listen-only #miStatus{display:none!important}
+.listen-only #workspace header .tools{justify-content:center;gap:8px;flex-wrap:wrap}
+.listen-only #workspace .brandline{justify-content:center;text-align:center}
+.listen-only #workspace .brandline h1{font-size:clamp(25px,6vw,42px)}
+.listen-only #view>.panel:has(#miSave){display:none}
+.listen-only #view>.tools:has(#miConnections){display:none}
+.listen-only #view .mi-recognition{margin-top:8px}
+.listen-only #livyInstalledVersion{display:none}
+.listen-only #listenInstall[hidden]{display:none!important}
+.listen-only #workspace main{padding:12px 12px 30px}
