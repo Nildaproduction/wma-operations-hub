@@ -49,7 +49,9 @@ public class ListenService extends Service {
         }catch(Exception e){send("error","Audio permission or foreground capture unavailable.");stopSelf();}
         return START_NOT_STICKY;
     }
+    @android.annotation.SuppressLint("MissingPermission")
     private AudioRecord makeRecord(boolean playback){
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw new SecurityException("Audio permission not granted");
         AudioFormat format=new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
         int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord.Builder b=new AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(Math.max(8192,min*2));

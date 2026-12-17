@@ -33,6 +33,11 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         setContentView(web);
+        if(android.os.Build.VERSION.SDK_INT>=30)web.setOnApplyWindowInsetsListener((view,insets)->{
+            android.graphics.Insets edges=insets.getInsets(android.view.WindowInsets.Type.systemBars());
+            view.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+            return insets;
+        });
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -67,7 +72,9 @@ public class MainActivity extends Activity {
                         proxy.postMessage(new JSONObject().put("id",id).put("type","error").put("message","Another listening session is active.").toString());return;
                     }
                     // Explicit tap, with platform consent where needed. No background initiation.
-                    if (!hasWindowFocus()) return;
+                    if (!hasWindowFocus()) {
+                        proxy.postMessage(new JSONObject().put("id",id).put("type","error").put("message","Bring LIVY Listen to the foreground and try again.").toString());return;
+                    }
                     active=id;reply=proxy;starting=true;
                     if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                         permissionUiPending=true;

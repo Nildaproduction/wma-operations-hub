@@ -8,10 +8,10 @@ const css=fs.readFileSync('livy-glass.css','utf8');
 const worker=fs.readFileSync('sw.js','utf8');
 const version=JSON.parse(fs.readFileSync('version.json','utf8'));
 
-assert.equal(version.version,'6.0.0');
+assert.ok(fs.readFileSync('sw.js','utf8').includes("RELEASE_VERSION = '"+version.version+"'"));
 assert.match(index,/src="\.\/livy-media-assets\.js"/);
 assert.match(worker,/livy-media-assets\.js/);
-assert.match(worker,/wma-cloud-v20/);
+assert.match(worker,/wma-cloud-v\d+/);
 assert.match(css,/\.livy-media-dialog/);
 assert.match(css,/\.radar-track-asset/);
 assert.match(radar,/data-media-track/);
