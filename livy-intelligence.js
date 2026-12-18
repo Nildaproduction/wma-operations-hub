@@ -46,16 +46,16 @@ function recognitionHTML(){
  const mode=chosenMode(),job=captureJob,listening=recognitionBusy&&job;
  const stage=listening?(job.stage||'permission'):'idle';
  const matching=!listening&&recognitionState?.status==='matching';
- const title=listening?(stage==='recording'?(job.section>1?'Listening and matching…':'Listening to music around you…'):stage==='matching'?'Comparing your recordings…':'Starting audio input…'):matching?'Finding your song…':recognitionState?.status==='identified'?'Song identified':recognitionState?.status==='unidentified'?'No match found':'Tap to identify music';
+ const title=listening?(stage==='recording'?(job.section>1?'Listening and matching…':'Listening to music around you…'):stage==='matching'?'Identifying music…':'Starting audio input…'):matching?'Identifying music…':recognitionState?.status==='identified'?'Song identified':recognitionState?.status==='unidentified'?'No match found':'Tap to identify music';
  const pct=Math.min(100,Math.round((job?.seconds||0)/30*100));
  const currentMatch=(db.livyTracked||[]).find(r=>r.id===(recognitionState?.id||recognitionState?.match?.id)&&r.status==='identified')||recognitionState?.match;
  return '<section class="panel mi-recognition mi-recognition-v2"><div class="mi-recognition-head"><small class="mi-recognition-brand">LIVY LISTEN</small><h3 id="miRecognitionTitle">'+E(title)+'</h3></div><div class="mi-orbit '+(listening||matching?'mi-orbit-active':'')+'"><button type="button" id="miIdentify" class="mi-identify" aria-label="'+(listening?'Stop recognition':'Identify music with LIVY')+'">'+livyRecognitionLogo()+'</button></div>'+
  '<p class="mi-recognition-caption">'+(listening?'Tap again to cancel':matching?'Matching your audio':navigator.onLine===false?'Offline · record now, identify later':'Listen to music around you')+'</p>'+
- (listening?'<div class="mi-live-meter"><small id="miInputLabel">'+E('Listening…')+'</small><small id="miCaptureTime">'+E(stage==='recording'?Math.floor(job.seconds||0)+' sec · section '+(job.section||1)+' of 3':stage==='matching'?'Comparing recorded sections':'Waiting for permission')+'</small><progress id="miCaptureProgress" max="100" value="'+pct+'"></progress></div>':'')+
+
  '<p id="miRecognitionMessage" role="status" aria-live="polite">'+E(message||'')+'</p>'+
  (recognitionState?.status==='identified'&&currentMatch?'<div class="mi-track-card mi-current-match"><div class="mi-track-main">'+window.LivyTrackMetadata.coverHTML(currentMatch)+'<div class="mi-title"><strong>'+E(currentMatch.title)+'</strong><small>'+E(currentMatch.artist)+'</small><small>'+E(recognitionState.evidence>=2?'Matched across two sections · Tracked':'Saved to Tracked · review available')+'</small></div></div>'+window.LivyTrackMetadata.linksHTML(currentMatch)+'<button data-mi-review-tracked="'+E(recognitionState.discoveryId||'')+'">Review</button></div>':'')+
  (!listening&&!window.LIVY_LISTEN_ONLY?'<a class="mi-mobile-link" href="./index.html?listen=1">Open standalone LIVY Listen</a>':'')+
- '<small class="muted">Starts checking after 10 seconds and listens for up to 30 seconds. Up to three recognition requests per tap. Offline samples are checked when you reconnect. Powered by AudD.</small></section>'+(window.LivyAudioQueue?.html()||'');
+ '</section>'+(window.LivyAudioQueue?.html()||'');
 }
 // LIVY Listen classic: the original browser-native MediaRecorder path.
 function stopCapture(job){
@@ -63,7 +63,7 @@ function stopCapture(job){
 }
 function captureNative(stream,job){
  return new Promise((resolve,reject)=>{
-  let rec,timer,tick,finished=false;const chunks=[];const offset=(job.section-1)*10;
+  let rec,timer,tick,finished=false;const chunks=[];const offset=(job.section-1)*5;
   const tracks=stream.getAudioTracks();const started=Date.now();
   const finish=(error,blob)=>{if(finished)return;finished=true;clearTimeout(timer);clearInterval(tick);job.stop=null;job.stopEarly=null;tracks.forEach(t=>t.removeEventListener('ended',ended));if(error)reject(error);else resolve(blob);};
   const ended=()=>{if(rec?.state!=='inactive'){try{rec.stop();}catch{}}finish(Error('Audio input ended before recording completed.'));};
@@ -75,8 +75,8 @@ function captureNative(stream,job){
    job.stop=()=>{try{if(rec.state!=='inactive')rec.stop();}catch{}finish(Error('Recognition cancelled.'));};
    job.stopEarly=()=>{try{if(rec.state!=='inactive')rec.stop();else finish(null,null);}catch{finish(null,null);}};
    tracks.forEach(t=>t.addEventListener('ended',ended));rec.start();
-   tick=setInterval(()=>{job.seconds=offset+Math.min(10,(Date.now()-started)/1000);const time=$('miCaptureTime'),progress=$('miCaptureProgress');if(time)time.textContent=Math.floor(job.seconds)+' sec · section '+job.section+' of 3';if(progress)progress.value=Math.round(job.seconds/30*100);},200);
-   timer=setTimeout(()=>{try{if(rec.state!=='inactive')rec.stop();else finish(Error('Recording stopped unexpectedly.'));}catch(e){finish(e);}},10000);
+   tick=setInterval(()=>{job.seconds=offset+Math.min(5,(Date.now()-started)/1000);const time=$('miCaptureTime'),progress=$('miCaptureProgress');if(time)time.textContent=Math.floor(job.seconds)+' sec · section '+job.section+' of 3';if(progress)progress.value=Math.round(job.seconds/30*100);},200);
+   timer=setTimeout(()=>{try{if(rec.state!=='inactive')rec.stop();else finish(Error('Recording stopped unexpectedly.'));}catch(e){finish(e);}},5000);
   }catch(e){finish(e);}
  });
 }
@@ -101,7 +101,7 @@ async function listen(mode='mic'){
   job.adaptive=await window.LivyAudioQueue.startAdaptive(user,latestSample,()=>{job.confirmed=true;job.stopEarly?.();});
   if(!valid()){await job.adaptive.cancel();return;}
   const audioStream=new MediaStream(tracks);
-  for(let section=1;section<=3;section++){
+  for(let section=1;section<=2;section++){
    if(!valid()||job.confirmed)break;
    job.section=section;job.stage='recording';draw();
    const blob=await captureNative(audioStream,job);
