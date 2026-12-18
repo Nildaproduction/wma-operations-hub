@@ -15,11 +15,12 @@ const platforms=[
  ['YouTube Music','youtubeMusicUrl',q=>'https://music.youtube.com/search?q='+q],
  ['TikTok','tiktokUrl',q=>'https://www.tiktok.com/search?q='+q]
 ];
+function previewHTML(r){const direct=link('appleUrl',r.appleUrl);if(!direct)return '';const u=new URL(direct);const id=u.searchParams.get('i')||u.pathname.split('/').filter(Boolean).pop();if(!/^\d+$/.test(id||''))return '';const country=/^[a-z]{2}$/.test(u.pathname.split('/')[1])?u.pathname.split('/')[1]:'ke';return '<iframe title="Apple Music preview" loading="lazy" allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" style="width:100%;height:150px;border:0;border-radius:12px" src="https://embed.music.apple.com/'+country+'/song/'+id+'"></iframe>';}
 function linksHTML(r){
  const q=encodeURIComponent(r.artist+' '+r.title);
  const items=platforms.map(([name,key,search])=>{const direct=link(key,r[key]);return '<a class="mi-track-link'+(direct?' is-direct':'')+'" href="'+E(direct||search(q))+'" target="_blank" rel="noopener noreferrer" title="'+E(direct?'Open matching track':'Search for this song on '+name)+'">'+E(direct?name:'Search '+name)+'</a>';});
  const multi=link('songUrl',r.songUrl||r.url);if(multi)items.push('<a class="mi-track-link is-direct" href="'+E(multi)+'" target="_blank" rel="noopener noreferrer">All platforms</a>');
- return '<div class="mi-track-links">'+items.join('')+'</div>';
+ return previewHTML(r)+'<div class="mi-track-links">'+items.join('')+'</div>';
 }
 let working=false,attempts=new Map(),owner='',last=0,uiMessage='';
 function rowFor(r){const fields=initial(r);return {...r,...fields};}
