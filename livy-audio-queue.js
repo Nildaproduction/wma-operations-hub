@@ -66,7 +66,7 @@ async function startAdaptive(user,id,onConfirmed){
     const next=await mutateRow(id,r=>{if(!r)return undefined;r.clips[index]={resolved:true,match,blob:null};r.liveUntil=lease();return r;});
     if(!next||cancelled)return;
     const result=compareMatches(next.clips);
-    if(result.evidence>=2){confirmed=true;state(next,'matching','Two sections agree: '+result.match.title+' — '+result.match.artist);onConfirmed?.();}
+    if(result.match){confirmed=true;state(next,'matching','Identifying music…');onConfirmed?.();}
     else state(next,'matching',match?'Possible match: '+match.title+' — '+match.artist+'. Checking another section…':'No match in that section. Listening for another part…');
    }catch(e){
     if(cancelled)return;paused=true;
